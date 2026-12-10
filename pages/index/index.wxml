@@ -1,0 +1,225 @@
+<template name="zone-choice">
+    <button wx:if="{{row.center}}" class="zone-choice-row zone-choice-center" data-id="{{row.center}}" bindtap="chooseZone">
+        <image class="area-icon" src="{{row.icon}}" mode="aspectFit" />
+        <text class="grow">{{row.label}}</text><text class="muted">›</text>
+    </button>
+    <view wx:else class="zone-choice-row">
+        <image class="area-icon" src="{{row.icon}}" mode="aspectFit" />
+        <text class="grow">{{row.label}}</text>
+        <button wx:for="{{row.choices}}" wx:for-item="choice" wx:key="id" class="zone-side"
+            data-id="{{choice.id}}" aria-label="{{choice.label}}" bindtap="chooseZone">{{choice.side}}</button>
+    </view>
+</template>
+
+<view class="page">
+    <view wx:if="{{!isSelf}}" class="session-meta">{{ui.recording_for}}{{ownerName}}</view>
+    <view class="headline">{{heading}}</view>
+    <view class="intro">{{intro}}</view>
+    <view class="error" wx:if="{{error}}">{{error}}</view>
+
+    <view wx:if="{{!wide}}" class="seg">
+        <button class="{{view === 'front' ? 'seg-on' : ''}}" data-view="front" bindtap="switchView">{{ui.front}}</button>
+        <button class="{{view === 'back' ? 'seg-on' : ''}}" data-view="back" bindtap="switchView">{{ui.back}}</button>
+    </view>
+
+    <view id="figureSpace" class="figure-space">
+        <view wx:for="{{figures}}" wx:for-item="figure" wx:key="view" class="{{wide ? 'figure-panel wide-panel' : 'figure-panel'}}">
+            <text wx:if="{{wide}}" class="figure-caption">{{figure.view === 'front' ? ui.front : ui.back}}</text>
+            <view class="figure" style="width:{{figure.canvasW}}px;height:{{figure.canvasH}}px">
+                <image class="body-base" src="/assets/{{figure.view}}.png" mode="scaleToFill" />
+                <block wx:for="{{figure.markers}}" wx:key="id">
+                    <view wx:if="{{item.heat}}" class="body-mark body-heat" style="{{item.position}};width:{{item.width * 1.25}}%;height:{{item.height * 1.25}}%;background:radial-gradient(ellipse closest-side, {{item.color}}, transparent);opacity:{{item.opacity}}"></view>
+                </block>
+                <block wx:for="{{figure.markers}}" wx:key="id">
+                    <view wx:if="{{item.focused}}" class="body-mark body-focus" style="{{item.position}};width:{{item.width}}%;height:{{item.height}}%"></view>
+                    <view wx:if="{{item.pending}}" class="body-mark body-pending" style="{{item.position}};width:{{figure.canvasW * 0.075}}px;height:{{figure.canvasW * 0.075}}px"></view>
+                    <view wx:if="{{item.value !== null}}" class="body-mark body-score" style="{{item.position}};background:{{item.color}};width:{{figure.canvasW * 0.086}}px;height:{{figure.canvasW * 0.086}}px;font-size:{{figure.canvasW * (item.value === 10 ? 0.041 : 0.051)}}px">{{item.value}}</view>
+                </block>
+                <view id="body-{{figure.view}}" data-view="{{figure.view}}" class="body-hit-area" bindtap="onCanvasTap"></view>
+            </view>
+        </view>
+    </view>
+
+    <view class="zone-tools">
+        <button wx:if="{{after || recordCount}}" bindtap="openCategories">{{ui.choose_area}}</button>
+        <button bindtap="openZoom">{{ui.zoom_in}}</button>
+    </view>
+    <view class="notice" wx:if="{{notice && !undoVisible}}">{{notice}}</view>
+    <view class="center-note">{{ui.for_personal_tracking_only_not_for_diagnosis}}</view>
+
+    <view class="bottom-bar">
+        <button class="primary" disabled="{{primaryDisabled}}" bindtap="onPrimary">{{primaryText}}</button>
+        <button class="record-entry" bindtap="openDrawer">{{ui.pain_log}} <text wx:if="{{recordCount}}">{{recordCount}}</text></button>
+    </view>
+</view>
+
+<!-- 未保存草稿保护 -->
+<view wx:if="{{painOpen}}" class="sheet-mask pain-mask" bindtap="requestClosePain"></view>
+<view wx:if="{{painOpen}}" class="sheet pain-sheet">
+    <view class="sheet-handle"></view>
+    <view class="pain-head">
+        <view class="grow">
+            <text class="eyebrow">{{selectionHint}}{{guidedPosition ? ' · ' + guidedPosition + '/' + guidedTotal : ''}}</text>
+            <view class="area-label"><image class="area-icon" src="{{selectedIcon}}" mode="aspectFit" /><text class="sheet-title">{{selectedName}}</text></view>
+        </view>
+        <text class="value" style="color:{{draftColor}}">{{draftText}}</text>
+        <button class="close" aria-label="{{ui.close_pain_rating}}" bindtap="requestClosePain">×</button>
+    </view>
+    <view class="pain-content">
+        <text class="meaning">{{painMeaning}}</text>
+        <view class="scale">
+            <button wx:for="{{scale}}" wx:key="n" data-n="{{item.n}}"
+                class="level {{draftLevel === item.n ? 'level-on' : ''}}"
+                style="color:{{item.color}};border-color:{{item.color}}"
+                aria-label="{{item.n}} 分{{draftLevel === item.n ? ui.selected : ''}}"
+                bindtap="setDraft">{{item.n}}</button>
+        </view>
+        <view class="scale-ends"><text>{{ui.text_no_pain}}</text><text>{{ui.text_worst_pain}}</text></view>
+        <view class="note-area">
+            <button class="link note-toggle" bindtap="toggleNote">{{noteOpen ? ui.hide_notes : ui.add_a_note_optional}}</button>
+            <textarea wx:if="{{noteOpen && !confirmOpen}}" value="{{draftNote}}" maxlength="500" placeholder="{{ui.e_g_after_sitting_worse_when_bending}}" bindinput="onNoteInput" />
+        </view>
+    </view>
+    <view class="pain-footer">
+        <view class="error" wx:if="{{error}}">{{error}}</view>
+        <button class="primary" disabled="{{!canConfirm || savingPain}}" bindtap="confirmPain">{{canConfirm ? ui.save + draftText + ui.points + (guidedHasNext ? ui.and_next_area : '') : ui.choose_a_pain_score}}</button>
+        <button class="link danger" wx:if="{{showRemove}}" bindtap="askRemove">{{ui.remove_this_entry}}</button>
+    </view>
+</view>
+
+<!-- 记录清单抽屉 -->
+<view wx:if="{{drawerOpen}}" class="sheet-mask" bindtap="closeDrawer"></view>
+<view wx:if="{{drawerOpen}}" class="sheet drawer">
+    <view class="sheet-head">
+        <view class="drawer-title"><text class="sheet-title">{{complete ? ui.retest_comparison : ui.pain_log}}</text></view>
+        <button class="close" bindtap="closeDrawer">{{ui.back_to_map}}</button>
+    </view>
+    <text class="intro drawerhint">{{drawerHint}}</text>
+    <text wx:if="{{complete}}" class="intro comparison-legend">{{ui.baseline_to_retest}}</text>
+    <view wx:elif="{{after}}" class="progress">
+        <text>{{progressText}}</text>
+        <view class="progress-track"><view class="progress-fill" style="width:{{progressPercent}}%"></view></view>
+        <text wx:if="{{!complete}}" class="link" bindtap="toggleBaseline">{{revealBaseline ? ui.hide_baseline_scores : ui.show_baseline_scores}}</text>
+    </view>
+    <scroll-view class="record-scroll" scroll-y="{{!painOpen && !confirmOpen}}">
+        <view wx:if="{{!records.length}}" class="empty">{{ui.no_entries_yet}}</view>
+        <view wx:for="{{records}}" wx:key="key" class="record {{item.pending ? 'pending' : ''}}" data-key="{{item.key}}" bindtap="editRecord">
+            <view class="record-main">
+                <view class="area-label"><image class="area-icon" src="{{item.icon}}" mode="aspectFit" /><text class="record-name">{{item.name}}</text></view>
+                <text class="record-sub">{{item.viewLabel}}{{item.isNew ? ui.added_at_retest : ''}}{{item.note ? ' · ' + item.note : ''}}</text>
+                <text wx:if="{{item.baselineText && !complete}}" class="record-baseline">{{item.baselineText}}</text>
+            </view>
+            <view wx:if="{{complete}}" class="comparison-result">
+                <text class="record-score" style="color:{{item.comparisonColor}}">{{item.comparisonText}} ›</text>
+                <text class="intro">{{item.deltaText}}</text>
+            </view>
+            <text wx:elif="{{item.pending}}" class="pending-action">{{ui.to_do}}</text>
+            <text wx:else class="record-score" style="color:{{item.levelColor}}">{{after ? ui.done : ''}}{{item.levelText}}{{ui.pts}}</text>
+        </view>
+        <button class="record-options-toggle" bindtap="toggleRecordOptions">{{recordOptionsOpen ? ui.hide_session_options : ui.session_options}}</button>
+        <view wx:if="{{recordOptionsOpen}}" class="record-options">
+            <button bindtap="openTreatment">{{ui.log_an_intervention}}</button>
+            <button bindtap="openTags">{{ui.edit_session_tags}}</button>
+            <button wx:if="{{after}}" bindtap="askResetBefore">{{ui.return_to_baseline}}</button>
+            <button wx:if="{{after}}" bindtap="askResetRetest">{{ui.restart_retest}}</button>
+        </view>
+    </scroll-view>
+    <view class="error" wx:if="{{error && !painOpen}}">{{error}}</view>
+    <view wx:if="{{complete}}" class="review-actions">
+        <button class="primary" disabled="{{archiving}}" bindtap="applyArchive">{{ui.save_to_archive}}</button>
+        <button class="ghost" bindtap="goCurrentReport">{{ui.view_full_report}}</button>
+    </view>
+    <button class="primary" wx:elif="{{recordCount}}" bindtap="onPrimary">{{primaryText}}</button>
+</view>
+
+<!-- 六类部位选择 -->
+<view wx:if="{{categoryOpen}}" class="sheet-mask" bindtap="closeCategories"></view>
+<view wx:if="{{categoryOpen}}" class="sheet">
+    <view class="sheet-head"><text class="sheet-title">{{ui.choose_a_body_area}}</text><text class="close" bindtap="closeCategories">✕</text></view>
+    <view class="seg small">
+        <button class="{{categoryView === 'front' ? 'seg-on' : ''}}" data-view="front" bindtap="switchCategoryView">{{ui.front}}</button>
+        <button class="{{categoryView === 'back' ? 'seg-on' : ''}}" data-view="back" bindtap="switchCategoryView">{{ui.back}}</button>
+    </view>
+    <scroll-view class="category-scroll" scroll-y>
+        <view wx:for="{{categoryGroups}}" wx:key="name" class="category-group">
+            <view class="category-head" data-index="{{index}}" bindtap="toggleCategory">
+                <image class="area-icon" src="{{item.icon}}" mode="aspectFit" /><text class="grow">{{item.name}} · {{item.desc}}</text>
+                <text class="muted">{{item.items.length}} {{expandedCategory === index ? '⌃' : '›'}}</text>
+            </view>
+            <view wx:if="{{expandedCategory === index}}" class="category-children">
+                <template wx:for="{{item.items}}" wx:for-item="zone" wx:key="key" is="zone-choice" data="{{row: zone}}" />
+            </view>
+        </view>
+    </scroll-view>
+</view>
+
+<!-- 相邻候选 -->
+<view wx:if="{{candidatesOpen}}" class="sheet-mask" bindtap="closeCandidates"></view>
+<view wx:if="{{candidatesOpen}}" class="sheet compact">
+    <view class="sheet-title">{{ui.choose_a_specific_area}}</view>
+    <view wx:for="{{candidates}}" wx:key="id" class="candidate" data-id="{{item.id}}" bindtap="chooseZone"><image class="area-icon" src="{{item.icon}}" mode="aspectFit" /><text>{{item.label}} ›</text></view>
+    <text class="link" bindtap="closeCandidates">{{ui.cancel}}</text>
+</view>
+
+<!-- 局部放大 -->
+<view wx:if="{{zoomOpen}}" class="sheet-mask" bindtap="closeZoom"></view>
+<view wx:if="{{zoomOpen}}" class="sheet compact">
+    <view class="sheet-title">{{ui.zoom_in_2}}</view>
+
+    <view wx:for="{{zoomGroups}}" wx:key="name" class="candidate" data-index="{{index}}" bindtap="chooseZoomGroup"><image class="area-icon" src="{{item.icon}}" mode="aspectFit" /><text>{{item.name}} ›</text></view>
+    <view wx:if="{{zoomMap}}" class="zoom-preview">
+        <view class="zoom-frame" style="padding-top:{{zoomMap.ratio}}">
+            <image src="/assets/{{zoomMap.view}}.png" mode="scaleToFill" style="{{zoomMap.imageStyle}}" />
+            <button wx:for="{{zoomMap.targets}}" wx:key="id" class="zoom-target" style="{{item.style}}" aria-label="{{item.label}}" data-id="{{item.id}}" bindtap="chooseZone"></button>
+        </view>
+    </view>
+    <view wx:if="{{zoomZones.length}}" class="zoom-list">
+        <template wx:for="{{zoomZones}}" wx:for-item="zone" wx:key="key" is="zone-choice" data="{{row: zone}}" />
+    </view>
+</view>
+
+<!-- 干预 -->
+<view wx:if="{{treatOpen}}" class="sheet-mask" bindtap="closeTreatment"></view>
+<view wx:if="{{treatOpen}}" class="sheet">
+    <view class="sheet-head"><text class="sheet-title">{{ui.log_an_intervention_2}}</text><text class="close" bindtap="closeTreatment">✕</text></view>
+    <text class="intro">{{ui.optional_add_any_interventions_used_during_this_}}</text>
+    <view class="chips">
+        <text wx:for="{{treatChoices}}" wx:key="name" class="chip {{item.chosen ? 'chip-on' : ''}}" data-name="{{item.name}}" bindtap="toggleTreat">{{item.label}}</text>
+    </view>
+    <view class="custom-row">
+        <input value="{{customTag}}" maxlength="30" placeholder="{{ui.add_a_custom_intervention}}" bindinput="onCustomTag" />
+        <text class="link" bindtap="addCustomTag">{{ui.add}}</text>
+    </view>
+    <text class="intro">{{tagStatus}}</text>
+    <textarea value="{{treatNote}}" maxlength="500" placeholder="{{ui.details_or_duration_optional}}" bindinput="onTreatNote" />
+    <button class="primary" bindtap="saveTreatment">{{ui.save_intervention}}</button>
+</view>
+
+<!-- 本次标签 -->
+<view wx:if="{{tagsOpen}}" class="sheet-mask" bindtap="closeTags"></view>
+<view wx:if="{{tagsOpen}}" class="sheet compact">
+    <view class="sheet-title">{{ui.session_tags}}</view>
+    <text class="intro">{{ui.optional_add_context_for_this_session}}</text>
+    <input value="{{tagsInput}}" maxlength="250" placeholder="{{ui.initial_assessment_follow_up}}" bindinput="onTagsInput" />
+    <text class="error" wx:if="{{tagsError}}">{{tagsError}}</text>
+    <button class="primary" bindtap="saveTags">{{ui.save_tags}}</button>
+</view>
+
+<!-- 二次确认 -->
+<view wx:if="{{confirmOpen}}" class="sheet-mask confirm-mask" bindtap="cancelConfirm"></view>
+<view wx:if="{{confirmOpen}}" class="confirm-layer">
+    <view class="confirm-dialog">
+        <view class="sheet-title">{{confirmTitle}}</view>
+        <text class="intro">{{confirmText}}</text>
+        <view class="confirm-actions">
+            <button class="confirm-cancel" bindtap="cancelConfirm">{{ui.cancel}}</button>
+            <button class="primary" bindtap="performConfirm">{{ui.confirm}}</button>
+        </view>
+    </view>
+</view>
+
+<!-- 撤销 -->
+<view wx:if="{{undoVisible && !painOpen && !drawerOpen && !categoryOpen && !candidatesOpen && !zoomOpen && !treatOpen && !tagsOpen && !confirmOpen}}" class="undo-bar">
+    <text class="grow">{{undoText}}</text>
+    <button class="undo-btn" bindtap="undo">{{ui.undo}}</button>
+</view>

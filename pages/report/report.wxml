@@ -1,0 +1,107 @@
+<view class="page">
+    <view wx:if="{{receiving}}" class="state"><text class="intro">{{ui.loading_shared_report}}</text></view>
+    <view wx:elif="{{missing}}" class="state">
+        <text class="state-title">{{ui.record_not_found}}</text>
+        <text class="intro">{{shareError || ui.choose_a_record_from_the_archive}}</text>
+    </view>
+    <view wx:elif="{{progressOnly}}" class="state">
+        <text class="state-title">{{ui.retest_progress}}</text>
+        <text class="intro">{{progressLabel}}</text>
+        <text class="intro">{{ui.finish_retest_to_view_comparison}}</text>
+    </view>
+    <block wx:else>
+        <view class="identity card">
+            <text class="name">{{ownerName}}</text>
+            <text class="intro">{{dateText}} · {{stageText}}{{sourceText ? ' · ' + sourceText : ''}}</text>
+            <text wx:if="{{sessionTags}}" class="intro">{{sessionTags}}</text>
+        </view>
+
+        <view class="headline">{{headline}}</view>
+
+        <view class="stats">
+            <view class="stat"><text class="stat-num" style="color:#087b52">{{improved}}</text><text class="intro">{{ui.improved}}</text></view>
+            <view class="stat"><text class="stat-num" style="color:#737780">{{unchanged}}</text><text class="intro">{{ui.unchanged}}</text></view>
+            <view class="stat"><text class="stat-num" style="color:#c51d36">{{worse}}</text><text class="intro">{{ui.worse}}</text></view>
+        </view>
+        <text wx:if="{{reportCoverage}}" class="intro small">{{reportCoverage}}</text>
+
+        <view class="section-title">{{ui.pain_score_comparison}}</view>
+        <text class="intro small">{{ui.open_dot_baseline_solid_dot_retest_scale_0_10}}</text>
+        <view wx:for="{{rows}}" wx:key="key" class="compare card">
+            <view class="between">
+                <view class="area-label"><image class="area-icon" src="{{item.icon}}" mode="aspectFit" /><text class="item-title">{{item.name}} · {{item.viewLabel}}</text></view>
+                <view class="compare-result">
+                    <text class="value" style="color:{{item.color}}">{{item.value}}</text>
+                    <text class="intro small">{{item.deltaText}}</text>
+                </view>
+            </view>
+            <view class="comparison-scale">
+                <view class="track">
+                    <view class="track-line"></view>
+                    <view class="track-tick tick-start"></view>
+                    <view class="track-tick tick-middle"></view>
+                    <view class="track-tick tick-end"></view>
+                    <view wx:if="{{item.hasBefore && item.hasAfter && !item.equal}}" class="track-range" style="left:{{item.left}}%;width:{{item.width}}%;background:{{item.color}}"></view>
+                    <view wx:if="{{item.hasBefore}}" class="track-dot baseline-dot {{item.equal ? 'same-score' : ''}}" style="left:{{item.beforeLeft}}%"></view>
+                    <view wx:if="{{item.hasAfter}}" class="track-dot retest-dot {{item.equal ? 'same-score' : ''}}" style="left:{{item.afterLeft}}%;background:{{item.color}}"></view>
+                </view>
+                <view class="track-labels"><text>0</text><text>5</text><text>10</text></view>
+            </view>
+            <text class="intro small">{{item.beforeNote}}{{item.afterNote ? ui.retest + item.afterNote : ''}}</text>
+        </view>
+
+        <button class="report-disclosure" bindtap="toggleMaps">{{mapsOpen ? ui.hide_body_maps : ui.view_body_maps}}</button>
+        <block wx:if="{{mapsOpen}}">
+            <view class="seg">
+                <button class="{{mode === 'before' ? 'seg-on' : ''}}" data-mode="before" bindtap="switchMode">{{ui.baseline}}</button>
+                <button class="{{mode === 'change' ? 'seg-on' : ''}}" data-mode="change" bindtap="switchMode">{{ui.change}}</button>
+                <button class="{{mode === 'after' ? 'seg-on' : ''}}" data-mode="after" bindtap="switchMode">{{ui.retest_2}}</button>
+            </view>
+            <text class="intro small">{{legend}}</text>
+            <view class="map-card card">
+                <text class="map-title">{{ui.front}}</text>
+                <view class="map-stage" style="padding-top:{{frontBase.aspect}}">
+                    <image class="map-base" src="/assets/front.png" mode="scaleToFill" style="left:{{frontBase.left}};width:{{frontBase.width}}" />
+                    <canvas type="2d" id="frontCanvas" class="map-overlay"></canvas>
+                </view>
+            </view>
+            <view class="map-card card">
+                <text class="map-title">{{ui.back}}</text>
+                <view class="map-stage" style="padding-top:{{backBase.aspect}}">
+                    <image class="map-base" src="/assets/back.png" mode="scaleToFill" style="left:{{backBase.left}};width:{{backBase.width}}" />
+                    <canvas type="2d" id="backCanvas" class="map-overlay"></canvas>
+                </view>
+            </view>
+
+        </block>
+
+        <view wx:if="{{received}}" class="card continue">
+            <button wx:if="{{!receivedSaved}}" class="primary report-action" disabled="{{sharing}}" bindtap="saveSharedReport">{{ui.save_to_my_archive}}</button>
+            <text wx:else class="intro">{{ui.saved_to_my_archive}}</text>
+        </view>
+
+        <view wx:if="{{continuation}}" class="card continue">
+            <button wx:if="{{!shareToken}}" class="ghost report-action report-secondary" disabled="{{sharing}}" bindtap="prepareShare">{{ui.create_report_share}}</button>
+            <block wx:else>
+                <button class="primary report-action" open-type="share">{{ui.share_on_wechat}}</button>
+                <button class="ghost report-action report-secondary" disabled="{{sharing}}" bindtap="showShareCode">{{ui.show_mini_program_code}}</button>
+            </block>
+        </view>
+        <text wx:if="{{shareError}}" class="error">{{shareError}}</text>
+        <view class="section-title">{{ui.continue_or_export}}</view>
+        <view wx:if="{{continuation}}" class="card continue">
+            <text class="intro">{{ui.use_the_last_retest_scores_or_start_with_a_new_b}}</text>
+            <button class="primary report-action" disabled="{{continuing}}" bindtap="continueRetest">{{ui.use_scores_as_a_new_baseline}}</button>
+            <button class="ghost report-action report-secondary" disabled="{{continuing}}" bindtap="continueCourse">{{ui.start_a_new_assessment}}</button>
+            <text class="error" wx:if="{{continueError}}">{{continueError}}</text>
+        </view>
+        <button class="report-disclosure" bindtap="toggleExport">{{exportOpen ? ui.hide_export_options : ui.export_report_data}}</button>
+        <view wx:if="{{exportOpen}}" class="privacy card">
+            <view class="check" bindtap="toggleOmitIdentity"><text class="checkbox">{{omitIdentity ? '✓' : ''}}</text> {{ui.hide_name_and_tags_in_export}}</view>
+            <view class="check" bindtap="toggleOmitNotes"><text class="checkbox">{{omitNotes ? '✓' : ''}}</text> {{ui.hide_private_notes_in_export}}</view>
+            <button class="ghost report-action report-secondary" bindtap="exportJson">{{ui.copy_report_json}}</button>
+            <text class="intro small">{{ui.privacy_filters_remove_selected_details_the_expo}}</text>
+        </view>
+        <view class="notice" wx:if="{{notice}}">{{notice}}</view>
+    </block>
+</view>

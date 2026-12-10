@@ -1,0 +1,12 @@
+<view class="settings-page">
+    <view class="settings-title">{{ui.interface_language}}</view>
+    <view class="card language-list">
+        <button class="language-row" data-language="zh" bindtap="chooseLanguage">
+            <text>简体中文</text><text wx:if="{{language === 'zh'}}" class="blue">✓</text>
+        </button>
+        <button class="language-row" data-language="en" bindtap="chooseLanguage">
+            <text>English</text><text wx:if="{{language === 'en'}}" class="blue">✓</text>
+        </button>
+    </view>
+    <text wx:if="{{notice}}" class="intro">{{notice}}</text>
+</view>

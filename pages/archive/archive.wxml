@@ -1,0 +1,114 @@
+<view class="page">
+    <view class="account-card card">
+        <view class="grow">
+            <text class="item-title">{{registered ? ui.wechat_account : ui.guest_mode}}</text>
+            <text class="intro">{{registered ? ui.wechat_account_ready : ui.guest_mode_detail}}</text>
+        </view>
+        <button wx:if="{{!registered}}" class="account-action" disabled="{{registering}}" bindtap="registerWechat">{{ui.wechat_sign_up}}</button>
+    </view>
+    <text class="intro account-notice" wx:if="{{accountNotice}}">{{accountNotice}}</text>
+    <view class="section-title">{{ui.profile}}</view>
+    <view class="identity card">
+        <view class="identity-details">
+            <view class="avatar">{{avatarText}}</view>
+            <view class="grow">
+                <text class="name">{{ownerName}}</text>
+                <text class="intro">{{ownerTags || ui.active_profile}}</text>
+            </view>
+        </view>
+        <view class="identity-actions">
+            <button class="profile-action" bindtap="editCurrent">{{ui.edit_profile}}</button>
+            <button class="profile-action" bindtap="openProfiles">{{ui.manage_profiles}}</button>
+        </view>
+    </view>
+
+    <block wx:if="{{currentRecord}}">
+        <view class="section-title">{{ui.in_progress}}</view>
+        <view class="card current-session">
+            <view class="list-item" bindtap="resumeCurrent">
+                <view class="grow">
+                    <text class="item-title">{{ui.current_session}}</text>
+                    <text class="intro">{{currentRecord.summary}}</text>
+                </view>
+                <text class="list-action">{{ui.resume}}</text>
+            </view>
+            <button class="archive-toggle" bindtap="suspendDraft">{{ui.save_current_record_as_draft}}</button>
+        </view>
+    </block>
+
+    <block wx:if="{{drafts.length}}">
+        <view class="section-title">{{ui.drafts}} <text class="muted">{{drafts.length}}</text></view>
+        <view class="card list">
+            <view wx:for="{{drafts}}" wx:key="id" class="list-item" data-id="{{item.id}}" bindtap="restoreDraft">
+                <view class="grow">
+                    <text class="item-title">{{item.date}}</text>
+                    <text class="intro">{{item.summary}}</text>
+                </view>
+                <text class="list-action">{{ui.resume}}</text>
+            </view>
+        </view>
+    </block>
+
+    <view class="section-title">{{ui.archived_sessions}} <text class="muted">{{filtered.length}} / {{allCount}}</text></view>
+    <view class="filters card">
+        <input value="{{search}}" placeholder="{{ui.search_name_area_tag_or_date}}" bindinput="onSearch" />
+        <button class="archive-toggle" bindtap="toggleFilters">{{filtersOpen ? ui.hide_filters : ui.filter_records}}{{allProfiles || tagIndex ? ui.on : ''}}</button>
+        <view wx:if="{{filtersOpen}}" class="filter-row">
+            <text class="check" bindtap="toggleAll">
+                <text class="checkbox">{{allProfiles ? '✓' : ''}}</text> {{ui.all_profiles}}
+            </text>
+            <picker mode="selector" range="{{tagOptions}}" value="{{tagIndex}}" bindchange="onTagChange">
+                <text class="tag-pick">{{tagOptions[tagIndex]}} ▾</text>
+            </picker>
+        </view>
+    </view>
+
+    <view class="card list">
+        <view wx:if="{{!filtered.length}}" class="empty">{{allCount ? ui.no_matching_records : ui.no_records_for_this_profile_yet}}</view>
+        <view wx:for="{{filtered}}" wx:key="id" class="list-item" data-id="{{item.id}}" bindtap="openReport">
+            <view class="grow">
+                <text class="item-title">{{item.owner}} · {{item.date}}</text>
+                <text class="intro">{{item.parts}}</text>
+                <text wx:if="{{item.tags}}" class="intro">{{item.tags}}</text>
+            </view>
+            <text class="list-action">{{ui.view_report}}</text>
+        </view>
+    </view>
+
+    <view class="data-section card">
+        <button class="archive-toggle" bindtap="toggleBackup">{{backupOpen ? ui.hide_backup_options : ui.backup_and_restore}}</button>
+        <block wx:if="{{backupOpen}}">
+        <text class="intro">{{ui.backups_include_all_profiles_and_private_notes_r}}</text>
+        <button class="ghost block" bindtap="exportBackup">{{ui.send_backup_file}}</button>
+        <button class="ghost block" bindtap="importBackup">{{ui.restore_from_chat}}</button>
+        </block>
+        <view class="error" wx:if="{{error}}">{{error}}</view>
+        <view class="notice" wx:if="{{notice}}">{{notice}}</view>
+    </view>
+</view>
+
+<!-- 记录对象切换 -->
+<view wx:if="{{profilesOpen}}" class="sheet-mask" bindtap="closeProfiles"></view>
+<view wx:if="{{profilesOpen}}" class="sheet">
+    <view class="sheet-head"><text class="sheet-title">{{ui.profile}}</text><text class="close" bindtap="closeProfiles">✕</text></view>
+    <input value="{{profileSearch}}" placeholder="{{ui.search_name_or_tags}}" bindinput="onProfileSearch" />
+    <scroll-view class="profile-scroll" scroll-y>
+        <view wx:for="{{profiles}}" wx:key="id" class="profile-row">
+            <view class="grow" data-id="{{item.id}}" bindtap="requestProfile">
+                <text class="item-title">{{item.name}} {{item.current ? '✓' : ''}}</text>
+                <text class="intro">{{item.tags}} · {{item.count}}{{ui.records}}</text>
+            </view>
+            <text class="link" data-id="{{item.id}}" bindtap="editProfile">{{ui.edit}}</text>
+        </view>
+    </scroll-view>
+    <button class="primary" bindtap="createProfile">{{registered ? ui.add_profile : ui.sign_up_to_add_profiles}}</button>
+</view>
+
+<!-- 切换前暂存保护 -->
+<view wx:if="{{switchOpen}}" class="sheet-mask" bindtap="cancelSwitch"></view>
+<view wx:if="{{switchOpen}}" class="sheet compact">
+    <view class="sheet-title">{{ui.switch_profile_2}}</view>
+    <text class="intro">{{switchText}}</text>
+    <button class="primary" bindtap="confirmSwitch">{{ui.save_draft_and_switch}}</button>
+    <text class="link" bindtap="cancelSwitch">{{ui.cancel}}</text>
+</view>

@@ -1,0 +1,281 @@
+.page {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 12px 14px 30px;
+}
+
+.state {
+    padding: 80px 16px;
+    text-align: center;
+}
+
+.state-title {
+    display: block;
+    font-size: 17px;
+    margin-top: 10px;
+}
+
+.identity {
+    margin-bottom: 8px;
+}
+
+.name {
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.headline {
+    font-size: 23px;
+    font-weight: 650;
+    margin: 5px 0;
+}
+
+.intro.small {
+    font-size: 11px;
+}
+
+.stats {
+    display: flex;
+    gap: 8px;
+    margin: 11px 0 6px;
+}
+
+.stat {
+    flex: 1;
+    min-width: 0;
+    background: #fff;
+    border-radius: 10px;
+    padding: 10px 4px;
+    text-align: center;
+}
+
+.stat-num {
+    display: block;
+    font-size: 24px;
+    font-weight: 650;
+}
+
+.section-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 16px 4px 7px;
+}
+
+.seg {
+    display: flex;
+    background: #e9e9ee;
+    border-radius: 9px;
+    padding: 3px;
+    margin-bottom: 6px;
+}
+
+.seg button {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.seg .seg-on {
+    background: #fff;
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.map-card {
+    margin-bottom: 8px;
+    padding: 8px;
+}
+
+.map-title {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.map-stage {
+    position: relative;
+    margin: 4px auto 0;
+}
+
+.map-base {
+    position: absolute;
+    top: 0;
+    height: 100%;
+}
+
+.map-overlay {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+.compare {
+    margin-bottom: 7px;
+}
+
+.item-title {
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.value {
+    font-size: 17px;
+    font-weight: 650;
+}
+
+.comparison-scale {
+    margin: 10px 10px 4px;
+}
+
+.track {
+    position: relative;
+    height: 25px;
+}
+
+.track-line,
+.track-range,
+.track-tick,
+.track-dot {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.track-line {
+    width: 100%;
+    height: 2px;
+    background: #c8cbd2;
+}
+
+.track-range {
+    height: 6px;
+    border-radius: 3px;
+}
+
+.track-tick {
+    width: 1px;
+    height: 10px;
+    background: #aeb3be;
+}
+
+.tick-start { left: 0; }
+.tick-middle { left: 50%; }
+.tick-end { left: 100%; }
+
+.track-dot {
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+}
+
+.baseline-dot {
+    width: 14px;
+    height: 14px;
+    border: 2px solid #454c59;
+    background: #fff;
+}
+
+.retest-dot {
+    width: 14px;
+    height: 14px;
+    border: 1px solid #fff;
+}
+
+.baseline-dot.same-score {
+    width: 18px;
+    height: 18px;
+}
+
+.retest-dot.same-score {
+    width: 8px;
+    height: 8px;
+    border: 0;
+}
+
+.track-labels {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 -5px;
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.continue,
+.privacy {
+    margin-bottom: 10px;
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    font-size: 12.5px;
+    padding: 6px 0;
+}
+
+.checkbox {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    line-height: 16px;
+    text-align: center;
+    border: 1px solid #c7c7cc;
+    border-radius: 4px;
+    color: var(--blue);
+    margin-right: 6px;
+}
+
+.notice {
+    background: #fff0e0;
+    color: #8a4100;
+    padding: 7px;
+    border-radius: 6px;
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.page button.report-action,
+.page button.report-disclosure {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: none;
+    min-height: 44px;
+    height: auto;
+    margin: 10px 0 0;
+    padding: 10px 14px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: normal;
+}
+
+.report-action {
+    justify-content: center;
+    text-align: center;
+}
+
+.report-secondary {
+    background: #f0f4fa;
+}
+
+.report-disclosure {
+    justify-content: flex-start;
+    text-align: left;
+    background: #fff;
+    color: var(--blue);
+}
+
+.compare-result {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-left: 8px;
+}

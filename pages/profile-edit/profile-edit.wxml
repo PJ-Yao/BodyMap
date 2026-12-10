@@ -1,0 +1,28 @@
+<view class="page">
+    <view class="edit-head">
+        <text class="link" bindtap="cancel">{{ui.cancel}}</text>
+        <text class="title">{{editing ? ui.edit_profile_2 : ui.new_profile}}</text>
+        <text class="link" bindtap="save">{{ui.done_2}}</text>
+    </view>
+
+    <view class="card">
+        <text class="label">{{ui.name_or_nickname}} <text class="required">*</text></text>
+        <input value="{{name}}" maxlength="40" placeholder="{{ui.e_g_alex}}" bindinput="onName" />
+        <text class="error" wx:if="{{nameError}}">{{nameError}}</text>
+
+        <text class="label">{{ui.profile_tags_optional}}</text>
+        <input value="{{tags}}" maxlength="250" placeholder="{{ui.training_desk_work_running}}" bindinput="onTags" />
+        <text class="intro">{{ui.use_commas_to_separate_up_to_15_tags}}</text>
+
+        <text class="label">{{ui.more_details_optional}}</text>
+        <input value="{{birthYear}}" maxlength="4" placeholder="{{ui.birth_year}}" bindinput="onBirthYear" />
+        <text class="error" wx:if="{{birthError}}">{{birthError}}</text>
+        <input value="{{height}}" maxlength="6" placeholder="{{ui.height_cm}}" bindinput="onHeight" />
+        <input value="{{weight}}" maxlength="6" placeholder="{{ui.weight_kg}}" bindinput="onWeight" />
+        <text class="error" wx:if="{{bodyError}}">{{bodyError}}</text>
+        <textarea value="{{note}}" maxlength="500" placeholder="{{ui.notes}}" bindinput="onNote" />
+    </view>
+
+    <text class="intro privacy-note">{{ui.profile_details_and_pain_records_are_stored_on_t}}</text>
+    <view class="notice" wx:if="{{notice}}">{{notice}}</view>
+</view>
