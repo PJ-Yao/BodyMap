@@ -31,34 +31,24 @@ Page({
         authError: '',
         error: '',
         notice: '',
-        registered: account.isRegistered(),
-        registering: false,
-        accountNotice: '',
-        ownerName: t('我的记录'),
-        ownerTags: '',
-        avatarText: t('我'),
         search: '',
         filtersOpen: false,
         backupOpen: false,
         allProfiles: false,
+        registered: account.isRegistered(),
         tagOptions: [t('全部标签')],
         tagIndex: 0,
         filtered: [],
         allCount: 0,
         drafts: [],
         currentRecord: null,
-        profilesOpen: false,
-        profileSearch: '',
-        profiles: [],
-        switchOpen: false,
-        switchText: '',
     },
 
     onShow() {
         syncPage(this, '身体档案');
         syncTabs();
         this.setData({ registered: account.isRegistered() });
-        if (account.configured) account.status().then(registered => this.setData({ registered })).catch(() => {});
+        if (account.configured) account.status().then(registered => { this.setData({ registered }); if (!registered) this.setData({ allProfiles: false }, () => this.refresh()); }).catch(() => {});
         this.restore();
     },
 
@@ -100,8 +90,6 @@ Page({
         const self = this;
         const s = this.db.session;
         const profile = this.db.profiles.find(function (p) { return p.id === s.clientId; });
-        const ownerName = profileName(profile);
-        const ownerTags = profile && profile.tags ? profile.tags.join(' · ') : '';
 
         const allTags = [];
         this.db.sessions.forEach(function (r) { self.tagsOf(r).forEach(function (t) { allTags.push(t); }); });
@@ -111,7 +99,7 @@ Page({
 
         const query = (this.data.search || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
         const visible = this.db.sessions.filter(function (r) {
-            if (!self.data.allProfiles && r.clientId !== s.clientId) return false;
+            if ((!self.data.registered || !self.data.allProfiles) && r.clientId !== s.clientId) return false;
             const owner = self.db.profiles.find(function (p) { return p.id === r.clientId; });
             const parts = r.before.concat(r.after).flatMap(record => [anatomy.label(record), label(record)]);
             const hay = [owner ? owner.name : '', r.startedAt, dateText(r.startedAt)]
@@ -137,9 +125,7 @@ Page({
             .map(d => ({ id: d.id, date: dateText(d.startedAt), summary: sessionSummary(d) }));
 
         this.setData({
-            ownerName: ownerName,
-            ownerTags: ownerTags,
-            avatarText: ownerName ? ownerName.charAt(0) : t('我'),
+            registered: this.data.registered,
             tagOptions: tagOptions,
             tagIndex: tagIndex,
             filtered: filtered,
@@ -167,110 +153,6 @@ Page({
 
     onTagChange(event) {
         this.setData({ tagIndex: Number(event.detail.value) }, () => this.refresh());
-    },
-
-    editCurrent() {
-        wx.navigateTo({ url: '/pages/profile-edit/profile-edit?id=' + encodeURIComponent(this.db.session.clientId) });
-    },
-
-    async registerWechat() {
-        if (this.data.registering) return;
-        this.setData({ registering: true, accountNotice: '' });
-        try {
-            await account.register();
-            this.setData({ registered: true });
-        } catch (error) {
-            this.setData({ accountNotice: t(account.configured ? '微信注册暂不可用，请重试。' : '微信注册尚未部署，仍可在本机记录。') });
-        } finally {
-            this.setData({ registering: false });
-        }
-    },
-
-    openProfiles() {
-        this.setData({ profilesOpen: true, profileSearch: '' }, () => this.drawProfiles());
-    },
-
-    closeProfiles() {
-        this.setData({ profilesOpen: false });
-    },
-
-    onProfileSearch(event) {
-        this.setData({ profileSearch: event.detail.value }, () => this.drawProfiles());
-    },
-
-    drawProfiles() {
-        const self = this;
-        const q = (this.data.profileSearch || '').trim().toLowerCase();
-        const list = this.db.profiles.filter(function (p) {
-            return (p.name + ' ' + (p.tags || []).join(' ')).toLowerCase().indexOf(q) >= 0;
-        }).map(function (p) {
-            return {
-                id: p.id,
-                name: profileName(p),
-                tags: (p.tags || []).join(' · '),
-                count: self.db.sessions.filter(function (r) { return r.clientId === p.id; }).length,
-                current: p.id === self.db.session.clientId,
-            };
-        });
-        this.setData({ profiles: list });
-    },
-
-    editProfile(event) {
-        const id = event.currentTarget.dataset.id;
-        wx.navigateTo({ url: '/pages/profile-edit/profile-edit?id=' + encodeURIComponent(id) });
-    },
-
-    createProfile() {
-        if (!this.data.registered) {
-            this.setData({ profilesOpen: false, accountNotice: t('注册后可添加记录对象。') });
-            return;
-        }
-        wx.navigateTo({ url: '/pages/profile-edit/profile-edit' });
-    },
-
-    requestProfile(event) {
-        const id = event.currentTarget.dataset.id;
-        if (id === this.db.session.clientId) {
-            this.setData({ profilesOpen: false });
-            return;
-        }
-        const target = this.db.profiles.find(function (p) { return p.id === id; });
-        if (sessionCore.hasDraft(this.db.session)) {
-            this.pendingProfile = id;
-            this.setData({
-                switchOpen: true,
-                switchText: ownerText(this.db, this.db.session.clientId) + t(' 有未完成记录。暂存后切换至 ') + (target ? target.name : t('该用户')) + '。',
-            });
-            return;
-        }
-        this.applySwitch(id);
-    },
-
-    cancelSwitch() {
-        this.pendingProfile = null;
-        this.setData({ switchOpen: false });
-    },
-
-    async confirmSwitch() {
-        const id = this.pendingProfile;
-        if (!id) return;
-        await this.applySwitch(id);
-        this.setData({ switchOpen: false });
-    },
-
-    async applySwitch(id) {
-        const db = clone(this.db);
-        if (sessionCore.hasDraft(db.session)) db.drafts.unshift(clone(db.session));
-        db.session = sessionCore.fresh(id, store.newId(), now());
-        const result = await store.save(db);
-        if (result.error) {
-            this.setData({ error: t('保存失败，未切换用户：') + result.error.message });
-            return;
-        }
-        this.db = db;
-        this.pendingProfile = null;
-        this.setData({ profilesOpen: false, error: '', notice: t('已切换记录对象') });
-        this.refresh();
     },
 
     async suspendDraft() {

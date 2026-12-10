@@ -1,3 +1,4 @@
+const account = require('../../utils/account');
 const { t, ui, syncPage } = require('../../utils/i18n');
 const store = require('../../utils/store');
 const sessionCore = require('../../utils/core/session');
@@ -106,6 +107,7 @@ Page({
         }
         const db = clone(this.db);
         const existing = db.profiles.find(function (p) { return p.id === d.profileId; });
+        if (!existing && !account.isRegistered()) { this.setData({ notice: t('请先注册微信账号，再添加记录对象。') }); return; }
         const profile = {
             id: existing ? existing.id : 'p-' + store.newId(),
             name: name,

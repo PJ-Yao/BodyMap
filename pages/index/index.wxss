@@ -758,3 +758,19 @@ button.zone-choice-center {
     margin: 0;
     padding: 0 4px;
 }
+
+.profile-context { display:flex; align-items:center; gap:8px; margin:2px 0 6px; padding:7px 10px; border-radius:10px; background:#f5f5f7; }
+.profile-context-main { display:flex; flex:1; min-width:0; flex-direction:column; gap:2px; }
+.profile-context-label { color:var(--muted); font-size:11px; }
+.profile-context-name { font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+.profile-context-actions { display:flex; flex:none; gap:4px; }
+.profile-context-actions button { width:auto; min-height:36px; margin:0; padding:6px 8px; background:#fff; color:var(--blue); font-size:12px; }
+.archive-onboarding { display:flex; flex-direction:column; gap:8px; margin-top:16px; }
+.archive-onboarding button { min-height:48px; width:100%; margin:0; }
+.archive-onboarding .local-save { background:#f0f0f3; color:var(--ink); }
+.archive-onboarding .link { background:transparent; }
+
+.profile-sheet { max-height:78vh; overflow-y:auto; }
+.profile-scroll { max-height:48vh; margin:8px 0; }
+.profile-row { display:flex; align-items:center; gap:10px; min-height:56px; border-bottom:.5px solid var(--line); }
+.profile-row .link { min-height:44px; display:flex; align-items:center; padding:0 8px; }

@@ -1,27 +1,4 @@
 <view class="page">
-    <view class="account-card card">
-        <view class="grow">
-            <text class="item-title">{{registered ? ui.wechat_account : ui.guest_mode}}</text>
-            <text class="intro">{{registered ? ui.wechat_account_ready : ui.guest_mode_detail}}</text>
-        </view>
-        <button wx:if="{{!registered}}" class="account-action" disabled="{{registering}}" bindtap="registerWechat">{{ui.wechat_sign_up}}</button>
-    </view>
-    <text class="intro account-notice" wx:if="{{accountNotice}}">{{accountNotice}}</text>
-    <view class="section-title">{{ui.profile}}</view>
-    <view class="identity card">
-        <view class="identity-details">
-            <view class="avatar">{{avatarText}}</view>
-            <view class="grow">
-                <text class="name">{{ownerName}}</text>
-                <text class="intro">{{ownerTags || ui.active_profile}}</text>
-            </view>
-        </view>
-        <view class="identity-actions">
-            <button class="profile-action" bindtap="editCurrent">{{ui.edit_profile}}</button>
-            <button class="profile-action" bindtap="openProfiles">{{ui.manage_profiles}}</button>
-        </view>
-    </view>
-
     <block wx:if="{{currentRecord}}">
         <view class="section-title">{{ui.in_progress}}</view>
         <view class="card current-session">
@@ -54,7 +31,7 @@
         <input value="{{search}}" placeholder="{{ui.search_name_area_tag_or_date}}" bindinput="onSearch" />
         <button class="archive-toggle" bindtap="toggleFilters">{{filtersOpen ? ui.hide_filters : ui.filter_records}}{{allProfiles || tagIndex ? ui.on : ''}}</button>
         <view wx:if="{{filtersOpen}}" class="filter-row">
-            <text class="check" bindtap="toggleAll">
+            <text wx:if="{{registered}}" class="check" bindtap="toggleAll">
                 <text class="checkbox">{{allProfiles ? '✓' : ''}}</text> {{ui.all_profiles}}
             </text>
             <picker mode="selector" range="{{tagOptions}}" value="{{tagIndex}}" bindchange="onTagChange">
@@ -87,28 +64,3 @@
     </view>
 </view>
 
-<!-- 记录对象切换 -->
-<view wx:if="{{profilesOpen}}" class="sheet-mask" bindtap="closeProfiles"></view>
-<view wx:if="{{profilesOpen}}" class="sheet">
-    <view class="sheet-head"><text class="sheet-title">{{ui.profile}}</text><text class="close" bindtap="closeProfiles">✕</text></view>
-    <input value="{{profileSearch}}" placeholder="{{ui.search_name_or_tags}}" bindinput="onProfileSearch" />
-    <scroll-view class="profile-scroll" scroll-y>
-        <view wx:for="{{profiles}}" wx:key="id" class="profile-row">
-            <view class="grow" data-id="{{item.id}}" bindtap="requestProfile">
-                <text class="item-title">{{item.name}} {{item.current ? '✓' : ''}}</text>
-                <text class="intro">{{item.tags}} · {{item.count}}{{ui.records}}</text>
-            </view>
-            <text class="link" data-id="{{item.id}}" bindtap="editProfile">{{ui.edit}}</text>
-        </view>
-    </scroll-view>
-    <button class="primary" bindtap="createProfile">{{registered ? ui.add_profile : ui.sign_up_to_add_profiles}}</button>
-</view>
-
-<!-- 切换前暂存保护 -->
-<view wx:if="{{switchOpen}}" class="sheet-mask" bindtap="cancelSwitch"></view>
-<view wx:if="{{switchOpen}}" class="sheet compact">
-    <view class="sheet-title">{{ui.switch_profile_2}}</view>
-    <text class="intro">{{switchText}}</text>
-    <button class="primary" bindtap="confirmSwitch">{{ui.save_draft_and_switch}}</button>
-    <text class="link" bindtap="cancelSwitch">{{ui.cancel}}</text>
-</view>

@@ -1,4 +1,5 @@
 const { areaIcon } = require('../../utils/area-icons');
+const account = require('../../utils/account');
 const { t, ui, syncPage, syncTabs, label, zoneLabel, profileName, deltaLabel } = require('../../utils/i18n');
 const store = require('../../utils/store');
 const anatomy = require('../../utils/core/anatomy');
@@ -129,6 +130,14 @@ Page({
         undoVisible: false,
         undoText: '',
         archiving: false,
+        registered: account.isRegistered(),
+        registering: false,
+        accountNotice: '',
+        profilesOpen: false,
+        profileSearch: '',
+        profiles: [],
+        switchOpen: false,
+        switchText: '',
     },
 
     onLoad() {
@@ -168,7 +177,8 @@ Page({
     onShow() {
         syncPage(this, 'BodyMap');
         syncTabs();
-        this.setData({ zoomGroups: ZOOM_GROUPS.map(group => ({ ...group, name: t(group.name), icon: areaIcon(group.ids[0]) })) });
+        this.setData({ registered: account.isRegistered(), zoomGroups: ZOOM_GROUPS.map(group => ({ ...group, name: t(group.name), icon: areaIcon(group.ids[0]) })) });
+        if (account.configured) account.status().then(registered => { this.setData({ registered }); if (registered && this.db) this.drawProfiles(); }).catch(() => {});
         this.restore();
     },
 
@@ -209,6 +219,86 @@ Page({
 
     async retryConnect() {
         await this.restore();
+    },
+
+    openProfiles() {
+        if (!this.data.registered) return;
+        this.setData({ profilesOpen: true, profileSearch: '' }, () => this.drawProfiles());
+    },
+
+    closeProfiles() { this.setData({ profilesOpen: false }); },
+    onProfileSearch(event) { this.setData({ profileSearch: event.detail.value }, () => this.drawProfiles()); },
+
+    drawProfiles() {
+        if (!this.db) return;
+        const q = (this.data.profileSearch || '').trim().toLowerCase();
+        const list = this.db.profiles.filter(p => (p.name + ' ' + (p.tags || []).join(' ')).toLowerCase().includes(q)).map(p => ({
+            id: p.id, name: profileName(p), tags: (p.tags || []).join(' · '),
+            count: this.db.sessions.filter(r => r.clientId === p.id).length, current: p.id === this.db.session.clientId,
+        }));
+        this.setData({ profiles: list });
+    },
+
+    editCurrentProfile() {
+        wx.navigateTo({ url: '/pages/profile-edit/profile-edit?id=' + encodeURIComponent(this.db.session.clientId) });
+    },
+    editProfile(event) { wx.navigateTo({ url: '/pages/profile-edit/profile-edit?id=' + encodeURIComponent(event.currentTarget.dataset.id) }); },
+    createProfile() {
+        if (!this.data.registered) return;
+        wx.navigateTo({ url: '/pages/profile-edit/profile-edit' });
+    },
+    requestProfile(event) {
+        const id = event.currentTarget.dataset.id;
+        if (id === this.db.session.clientId) { this.closeProfiles(); return; }
+        const target = this.db.profiles.find(p => p.id === id);
+        if (sessionCore.hasDraft(this.db.session)) {
+            this.pendingProfile = id;
+            this.setData({ switchOpen: true, switchText: profileName(this.db.profiles.find(p => p.id === this.db.session.clientId), '当前用户') + t(' 有未完成记录。暂存后切换至 ') + (target ? target.name : t('该用户')) + '。' });
+            return;
+        }
+        this.applyProfileSwitch(id);
+    },
+    cancelSwitch() { this.pendingProfile = null; this.setData({ switchOpen: false }); },
+    async confirmSwitch() {
+        const id = this.pendingProfile; if (!id) return;
+        await this.applyProfileSwitch(id); this.setData({ switchOpen: false });
+    },
+    async applyProfileSwitch(id) {
+        const db = clone(this.db);
+        if (sessionCore.hasDraft(db.session)) db.drafts.unshift(clone(db.session));
+        db.session = sessionCore.fresh(id, store.newId(), now());
+        const result = await store.save(db);
+        if (result.error) { this.setData({ error: t('保存失败，未切换用户：') + result.error.message }); return; }
+        this.db = db; this.pendingProfile = null;
+        this.setData({ profilesOpen: false, error: '', notice: t('已切换记录对象'), view: 'front', selected: null, painOpen: false });
+        this.undoSnapshot = null; this.setData({ undoVisible: false }); this.refresh(); this.draw();
+    },
+    async registerWechat() {
+        if (this.data.registering) return;
+        this.setData({ registering: true, accountNotice: '' });
+        try {
+            await account.register(); this.setData({ registered: true });
+            if (this.data.profilesOpen) this.drawProfiles();
+        } catch (error) {
+            this.setData({ accountNotice: t(account.configured ? '微信注册暂不可用，请重试。' : '微信注册尚未部署，仍可在本机记录。') });
+        } finally { this.setData({ registering: false }); }
+    },
+    async registerAndArchive() {
+        if (this.data.registering || this.data.archiving) return;
+        this.setData({ registering: true, accountNotice: '' });
+        try { await account.register(); this.setData({ registered: true, confirmOpen: false }); await this.applyArchive(); }
+        catch (error) { this.setData({ accountNotice: t(account.configured ? '微信注册暂不可用，请重试。' : '微信注册尚未部署，仍可在本机记录。'), confirmOpen: true }); }
+        finally { this.setData({ registering: false }); }
+    },
+
+    requestArchive() {
+        if (this.data.registered) { this.applyArchive(); return; }
+        this.setData({ confirmOpen: true, confirmTitle: t('保存这次记录？'), confirmText: t('注册微信后可管理多个记录对象并分享报告。也可以先只保存在本机。'), confirmAction: 'archiveGuest' });
+    },
+    async archiveGuestLocal() {
+        this.closeConfirm();
+        await this.applyArchive();
+        if (this.db && this.db.sessions.length) this.setData({ notice: t('已仅保存在本机。注册后可管理多个记录对象并分享报告。') });
     },
 
     // ---------- 人体图 ----------
@@ -677,6 +767,7 @@ Page({
 
     async performConfirm() {
         const action = this.data.confirmAction;
+        if (action === 'archiveGuest') { await this.registerAndArchive(); return; }
         this.setData({ confirmOpen: false, confirmAction: '' });
         if (action === 'discardPain') {
             this.closePain();

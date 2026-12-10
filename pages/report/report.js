@@ -196,7 +196,7 @@ Page({
             } });
             this.setData({ shareToken: result.token });
         } catch (error) {
-            const message = error.message === 'registration-required' ? '请先在身体档案中完成微信注册。'
+            const message = error.message === 'registration-required' ? '请先在记录页完成微信注册。'
                 : error.message === 'cloud-not-configured' ? '报告分享尚未部署。' : '无法创建分享，请重试。';
             this.setData({ shareError: t(message) });
         } finally {

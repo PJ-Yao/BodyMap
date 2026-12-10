@@ -1,0 +1,29 @@
+# macOS and editor metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+.idea/
+
+# WeChat DevTools local/private settings
+project.private.config.json
+
+# Local WorkBuddy metadata
+.wbapp_*.genie
+.wbapp_*.privacy.json
+.workbuddy/
+
+# Local deployment environment ID (copy the example and fill it locally)
+/utils/cloud-env.js
+
+# Dependencies and generated output
+node_modules/
+miniprogram_npm/
+dist/
+build/
+coverage/
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+*.tmp
+*.swp

@@ -12,7 +12,16 @@
 </template>
 
 <view class="page">
-    <view wx:if="{{!isSelf}}" class="session-meta">{{ui.recording_for}}{{ownerName}}</view>
+    <view wx:if="{{registered}}" class="profile-context">
+        <view class="profile-context-main">
+            <text class="profile-context-label">{{ui.recording_for}}</text>
+            <text class="profile-context-name">{{ownerName}}</text>
+        </view>
+        <view class="profile-context-actions">
+            <button bindtap="editCurrentProfile">{{ui.edit_profile}}</button>
+            <button bindtap="openProfiles">{{ui.switch_profile}}</button>
+        </view>
+    </view>
     <view class="headline">{{heading}}</view>
     <view class="intro">{{intro}}</view>
     <view class="error" wx:if="{{error}}">{{error}}</view>
@@ -126,7 +135,7 @@
     </scroll-view>
     <view class="error" wx:if="{{error && !painOpen}}">{{error}}</view>
     <view wx:if="{{complete}}" class="review-actions">
-        <button class="primary" disabled="{{archiving}}" bindtap="applyArchive">{{ui.save_to_archive}}</button>
+        <button class="primary" disabled="{{archiving}}" bindtap="requestArchive">{{ui.save_to_archive}}</button>
         <button class="ghost" bindtap="goCurrentReport">{{ui.view_full_report}}</button>
     </view>
     <button class="primary" wx:elif="{{recordCount}}" bindtap="onPrimary">{{primaryText}}</button>
@@ -211,7 +220,13 @@
     <view class="confirm-dialog">
         <view class="sheet-title">{{confirmTitle}}</view>
         <text class="intro">{{confirmText}}</text>
-        <view class="confirm-actions">
+        <view wx:if="{{confirmAction === 'archiveGuest'}}" class="archive-onboarding">
+            <text class="error" wx:if="{{accountNotice}}">{{accountNotice}}</text>
+            <button class="primary" disabled="{{registering}}" bindtap="registerAndArchive">{{registering ? ui.registering : ui.wechat_sign_up_and_save}}</button>
+            <button class="confirm-cancel local-save" disabled="{{archiving}}" bindtap="archiveGuestLocal">{{ui.save_locally_only}}</button>
+            <button class="link" bindtap="cancelConfirm">{{ui.continue_recording}}</button>
+        </view>
+        <view wx:else class="confirm-actions">
             <button class="confirm-cancel" bindtap="cancelConfirm">{{ui.cancel}}</button>
             <button class="primary" bindtap="performConfirm">{{ui.confirm}}</button>
         </view>
@@ -222,4 +237,27 @@
 <view wx:if="{{undoVisible && !painOpen && !drawerOpen && !categoryOpen && !candidatesOpen && !zoomOpen && !treatOpen && !tagsOpen && !confirmOpen}}" class="undo-bar">
     <text class="grow">{{undoText}}</text>
     <button class="undo-btn" bindtap="undo">{{ui.undo}}</button>
+</view>
+
+<!-- Registered users manage recording subjects in context, before starting a record. -->
+<view wx:if="{{profilesOpen}}" class="sheet-mask" bindtap="closeProfiles"></view>
+<view wx:if="{{profilesOpen}}" class="sheet profile-sheet">
+    <view class="sheet-head"><text class="sheet-title">{{ui.recording_for}}</text><text class="close" bindtap="closeProfiles">✕</text></view>
+    <input value="{{profileSearch}}" placeholder="{{ui.search_name_or_tags}}" bindinput="onProfileSearch" />
+    <scroll-view class="profile-scroll" scroll-y>
+        <view wx:for="{{profiles}}" wx:key="id" class="profile-row">
+            <view class="grow" data-id="{{item.id}}" bindtap="requestProfile">
+                <text class="item-title">{{item.name}} {{item.current ? '✓' : ''}}</text>
+                <text class="intro">{{item.tags}} · {{item.count}}{{ui.records}}</text>
+            </view>
+            <text class="link" data-id="{{item.id}}" bindtap="editProfile">{{ui.edit}}</text>
+        </view>
+    </scroll-view>
+    <button class="primary" bindtap="createProfile">{{ui.add_profile}}</button>
+</view>
+<view wx:if="{{switchOpen}}" class="sheet-mask" bindtap="cancelSwitch"></view>
+<view wx:if="{{switchOpen}}" class="sheet compact profile-sheet">
+    <view class="sheet-title">{{ui.switch_profile_2}}</view><text class="intro">{{switchText}}</text>
+    <button class="primary" bindtap="confirmSwitch">{{ui.save_draft_and_switch}}</button>
+    <text class="link" bindtap="cancelSwitch">{{ui.cancel}}</text>
 </view>
