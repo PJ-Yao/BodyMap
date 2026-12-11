@@ -1,12 +1,18 @@
-/* BodyMap 设计 token：沿用 V20 的浅色系与固定头尾思路。 */
+/* BodyMap mobile design system: grouped surfaces, quiet separators, clear actions. */
 page {
-    --bg: #f5f5f7;
-    --ink: #1d1d1f;
-    --muted: #77777e;
+    --bg: #f2f2f7;
+    --surface: #ffffff;
+    --surface-secondary: #f2f2f7;
+    --ink: #1c1c1e;
+    --muted: #6e6e73;
     --blue: #007aff;
-    --line: #e5e5ea;
-    --green: #087b52;
-    --red: #c51d36;
+    --line: #d8d8de;
+    --green: #248a3d;
+    --red: #ff3b30;
+    --orange: #b35c00;
+    --blue-soft: #eaf2ff;
+    --card-radius: 16px;
+    --control-radius: 11px;
     background: var(--bg);
     color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
@@ -24,14 +30,15 @@ button {
     height: auto;
     text-align: center;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--control-radius);
     padding: 0;
     background: transparent;
     color: inherit;
     font-size: 14px;
     max-width: 100%;
     white-space: normal;
-    line-height: 1.35;
+    line-height: 1.3;
+    font-weight: 500;
 }
 
 button::after {
@@ -46,7 +53,7 @@ button::after {
     color: #fff;
     font-size: 15px;
     font-weight: 600;
-    border-radius: 11px;
+    border-radius: var(--control-radius);
 }
 
 .primary[disabled] {
@@ -61,9 +68,9 @@ button::after {
 }
 
 .card {
-    background: #fff;
-    border-radius: 12px;
-    padding: 12px;
+    background: var(--surface);
+    border-radius: var(--card-radius);
+    padding: 14px;
 }
 
 .eyebrow {
@@ -140,7 +147,7 @@ button::after {
     bottom: 0;
     z-index: 51;
     background: #fff;
-    border-radius: 16px 16px 0 0;
+    border-radius: 22px 22px 0 0;
     padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
     width: 100%;
     max-width: 460px;
@@ -186,10 +193,24 @@ button::after {
 }
 
 .area-icon {
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
     flex: none;
 }
+
+/* Shared object selector rows used by Record and Archive. */
+.profile-choice { display:flex; min-height:68px; align-items:center; gap:8px; padding:8px 2px; border-bottom:1px solid var(--line); }
+.profile-choice:last-child { border-bottom:0; }
+.profile-choice.selected { background:linear-gradient(90deg,transparent,var(--blue-soft),transparent); }
+.profile-choice-select { display:flex; min-width:0; flex:1; align-items:center; gap:12px; }
+.profile-choice-mark { display:flex; width:40px; height:40px; flex:none; align-items:center; justify-content:center; border-radius:50%; background:var(--blue-soft); color:var(--blue); font-size:14px; font-weight:600; }
+.profile-choice-copy { display:flex; min-width:0; flex:1; flex-direction:column; gap:2px; }
+.profile-choice-name { overflow:hidden; color:var(--ink); font-size:15px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.profile-choice-detail,.profile-choice-tags { overflow:hidden; color:var(--muted); font-size:12px; line-height:1.4; text-overflow:ellipsis; white-space:nowrap; }
+.profile-choice-more { display:flex; flex:none; width:44px; min-width:44px; max-width:44px; height:44px; min-height:44px; align-items:center; justify-content:center; margin:0; padding:0; border-radius:50%; color:var(--muted); background:transparent; font-size:18px; letter-spacing:1px; }
+.profile-choice-more::after { border:0; }
+.profile-choice-list { min-height:0; max-height:50vh; flex:1; }
+.profile-picker-add { flex:none; margin-top:8px; }
 
 /* Wide windows use a floating panel with a reachable top and bottom edge. */
 @media (min-width: 592px) {

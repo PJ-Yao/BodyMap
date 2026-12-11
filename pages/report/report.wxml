@@ -13,15 +13,16 @@
         <view class="identity card">
             <text class="name">{{ownerName}}</text>
             <text class="intro">{{dateText}} · {{stageText}}{{sourceText ? ' · ' + sourceText : ''}}</text>
+            <text class="intro small storage-note">{{storageNotice}}</text>
             <text wx:if="{{sessionTags}}" class="intro">{{sessionTags}}</text>
         </view>
 
         <view class="headline">{{headline}}</view>
 
         <view class="stats">
-            <view class="stat"><text class="stat-num" style="color:#087b52">{{improved}}</text><text class="intro">{{ui.improved}}</text></view>
+            <view class="stat"><text class="stat-num" style="color:#248a3d">{{improved}}</text><text class="intro">{{ui.improved}}</text></view>
             <view class="stat"><text class="stat-num" style="color:#737780">{{unchanged}}</text><text class="intro">{{ui.unchanged}}</text></view>
-            <view class="stat"><text class="stat-num" style="color:#c51d36">{{worse}}</text><text class="intro">{{ui.worse}}</text></view>
+            <view class="stat"><text class="stat-num" style="color:#ff3b30">{{worse}}</text><text class="intro">{{ui.worse}}</text></view>
         </view>
         <text wx:if="{{reportCoverage}}" class="intro small">{{reportCoverage}}</text>
 
@@ -81,7 +82,8 @@
         </view>
 
         <view wx:if="{{continuation}}" class="card continue">
-            <button wx:if="{{!shareToken}}" class="ghost report-action report-secondary" disabled="{{sharing}}" bindtap="prepareShare">{{ui.create_report_share}}</button>
+            <button wx:if="{{!registered}}" class="ghost report-action report-secondary" disabled="{{sharing}}" bindtap="registerAndShare">{{ui.register_to_share_report}}</button>
+            <button wx:elif="{{!shareToken}}" class="ghost report-action report-secondary" disabled="{{sharing}}" bindtap="prepareShare">{{ui.create_report_share}}</button>
             <block wx:else>
                 <button class="primary report-action" open-type="share">{{ui.share_on_wechat}}</button>
                 <button class="ghost report-action report-secondary" disabled="{{sharing}}" bindtap="showShareCode">{{ui.show_mini_program_code}}</button>

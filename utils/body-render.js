@@ -12,7 +12,7 @@ function color(n) {
 function deltaColor(r) {
     if (r.before === null) return '#007aff';
     if (r.after === null || r.after === r.before) return '#737780';
-    return r.after < r.before ? '#087b52' : '#c51d36';
+    return r.after < r.before ? '#248a3d' : '#ff3b30';
 }
 
 // 首页使用 WXML 标记，使热区和弹层由同一渲染层合成。

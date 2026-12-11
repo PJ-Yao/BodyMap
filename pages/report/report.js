@@ -37,6 +37,7 @@ Page({
         received: false,
         receivedSaved: false,
         shareToken: '',
+        registered: account.isRegistered(),
         sharing: false,
         shareError: '',
         notice: '',
@@ -79,6 +80,7 @@ Page({
 
     onShow() {
         syncPage(this, '身体记录报告');
+        if (account.configured) account.status().then(status => this.setData({ registered: status.registered })).catch(() => {});
         this.restore();
     },
 
@@ -175,12 +177,25 @@ Page({
         }
     },
 
+    async registerAndShare() {
+        if (this.data.sharing) return;
+        this.setData({ sharing: true, shareError: '' });
+        try {
+            if (!account.configured) throw Error('cloud-not-configured');
+            await account.register();
+            this.setData({ registered: true });
+        } catch (error) {
+            this.setData({ shareError: t(account.configured ? '开启多人档案暂不可用，请重试。' : '报告分享尚未部署。') });
+        } finally { this.setData({ sharing: false }); }
+        if (this.data.registered) await this.prepareShare();
+    },
+
     async prepareShare() {
         if (!this.target || this.target.stage !== 'done' || this.data.received || this.data.sharing) return;
         this.setData({ sharing: true, shareError: '' });
         try {
             if (!account.configured) throw Error('cloud-not-configured');
-            if (!await account.status()) throw Error('registration-required');
+            if (!(await account.status()).registered) throw Error('registration-required');
             const allowed = await new Promise(resolve => wx.showModal({
                 title: t('创建报告分享？'),
                 content: t('链接 24 小时内有效。持有链接或小程序码的人可以查看并保存分数。分享不包含姓名、备注或标签。'),
@@ -196,7 +211,7 @@ Page({
             } });
             this.setData({ shareToken: result.token });
         } catch (error) {
-            const message = error.message === 'registration-required' ? '请先在记录页完成微信注册。'
+            const message = error.message === 'registration-required' ? '请先在记录页开启多人档案。'
                 : error.message === 'cloud-not-configured' ? '报告分享尚未部署。' : '无法创建分享，请重试。';
             this.setData({ shareError: t(message) });
         } finally {
@@ -262,6 +277,7 @@ Page({
             ownerName: profileName(owner),
             dateText: dateText(s.startedAt),
             stageText: s.stage === 'done' ? t('已存档') : t('进行中'),
+            storageNotice: this.data.received && !this.data.receivedSaved ? t('分享报告尚未保存；点击下方按钮后才会保存在此设备。') : t('记录保存在此设备；换设备前请先导出备份。'),
             sourceText: s.parentId ? (s.continuationKind === 'retest' ? t('历史续测') : s.continuationKind === 'course' ? t('新课程') : t('关联记录')) : '',
             sessionTags: (s.tags || []).join(' · '),
             headline: t('已比较 {count} 个部位', { count: d.paired }),

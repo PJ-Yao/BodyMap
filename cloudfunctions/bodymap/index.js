@@ -11,6 +11,11 @@ async function find(id) {
     return result.data[0];
 }
 
+function isRegistered(account) {
+    // Silent-login records do not count as explicit multi-person/cloud opt-in.
+    return !!account && account.registered === true;
+}
+
 function measurements(rows) {
     if (!Array.isArray(rows) || rows.length > 66) throw Error('invalid-report');
     const seen = new Set();
@@ -33,22 +38,115 @@ function sharedReport(data) {
     return { before, after };
 }
 
+function validSnapshot(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.profiles) || !Array.isArray(snapshot.sessions)
+        || !Array.isArray(snapshot.drafts) || !snapshot.session || snapshot.profiles.length > 100
+        || snapshot.sessions.length > 1000 || snapshot.drafts.length > 200) return false;
+    const owners = new Set();
+    for (const profile of snapshot.profiles) {
+        if (!profile || typeof profile.id !== 'string' || !profile.id || owners.has(profile.id)
+            || typeof profile.name !== 'string' || !profile.name.trim() || !Array.isArray(profile.tags)
+            || !profile.tags.every(tag => typeof tag === 'string')) return false;
+        owners.add(profile.id);
+    }
+    const sessions = [snapshot.session, ...snapshot.drafts, ...snapshot.sessions];
+    const ids = new Set();
+    for (const session of sessions) {
+        if (!session || typeof session.id !== 'string' || !session.id || ids.has(session.id)
+            || !owners.has(session.clientId) || !['before', 'after', 'done'].includes(session.stage)
+            || !Number.isFinite(Date.parse(session.startedAt)) || !Array.isArray(session.tags)
+            || !session.tags.every(tag => typeof tag === 'string')
+            || !session.treatment || !Array.isArray(session.treatment.items)
+            || !session.treatment.items.every(item => typeof item === 'string')
+            || typeof session.treatment.note !== 'string') return false;
+        ids.add(session.id);
+        try {
+            measurements(session.before);
+            measurements(session.after);
+        } catch (error) { return false; }
+        if (session.stage === 'before' && session.after.length) return false;
+        if (session.stage === 'done' && !session.before.length) return false;
+    }
+    return snapshot.sessions.every(session => session.stage === 'done')
+        && [snapshot.session, ...snapshot.drafts].every(session => session.stage !== 'done');
+}
+
 exports.main = async event => {
     const { OPENID, APPID } = cloud.getWXContext();
     if (!OPENID || !APPID) return { ok: false, code: 'wechat-required' };
     const owner = createHash('sha256').update(APPID + ':' + OPENID).digest('hex');
     const accountId = 'a-' + owner;
     try {
-        if (event.action === 'status' || event.action === 'register') {
+        if (event.action === 'status') {
             const account = await find(accountId);
-            if (!account && event.action === 'register') {
-                await records.doc(accountId).set({ data: { kind: 'account', createdAt: new Date() } });
+            return { ok: true, authenticated: true, registered: isRegistered(account), profile: { nickname: account?.nickname || '', avatarFileID: account?.avatarFileID || '' } };
+        }
+
+        if (event.action === 'register' || event.action === 'login') {
+            let account = await find(accountId);
+            if (!account) {
+                await records.doc(accountId).set({ data: { kind: 'account', registered: true, registeredAt: new Date(), createdAt: new Date(), nickname: '', avatarFileID: '' } });
+                account = await find(accountId);
+            } else if (!isRegistered(account)) {
+                await records.doc(accountId).update({ data: { registered: true, registeredAt: new Date() } });
+                account = await find(accountId);
             }
-            return { ok: true, registered: !!account || event.action === 'register' };
+            return { ok: true, authenticated: true, registered: true, profile: { nickname: account.nickname || '', avatarFileID: account.avatarFileID || '' } };
+        }
+
+        if (event.action === 'profile') {
+            let account = await find(accountId);
+            if (!account) {
+                await records.doc(accountId).set({ data: { kind: 'account', registered: false, createdAt: new Date(), nickname: '', avatarFileID: '' } });
+                account = await find(accountId);
+            }
+            const nickname = typeof event.nickname === 'string' ? event.nickname.trim().slice(0, 32) : account.nickname || '';
+            const avatarFileID = typeof event.avatarFileID === 'string' && event.avatarFileID.startsWith('cloud://')
+                ? event.avatarFileID : account.avatarFileID || '';
+            await records.doc(accountId).update({ data: { nickname, avatarFileID, updatedAt: new Date() } });
+            return { ok: true, registered: isRegistered(account), profile: { nickname, avatarFileID } };
+        }
+
+        const syncId = 'd-' + owner;
+        if (event.action === 'sync-status') {
+            const snapshot = await find(syncId);
+            return { ok: true, exists: !!snapshot, revision: snapshot?.revision || 0, updatedAt: snapshot?.updatedAt || null };
+        }
+
+        if (event.action === 'sync-push') {
+            if (!validSnapshot(event.snapshot)) return { ok: false, code: 'invalid-snapshot' };
+            const serialized = JSON.stringify(event.snapshot);
+            if (Buffer.byteLength(serialized, 'utf8') > 900000) return { ok: false, code: 'snapshot-too-large' };
+            const existing = await find(syncId);
+            const revision = existing?.revision || 0;
+            if (event.expectedRevision !== revision) return { ok: false, code: 'sync-conflict', revision, updatedAt: existing?.updatedAt || null };
+            const updatedAt = new Date().toISOString();
+            await records.doc(syncId).set({ data: { kind: 'private-snapshot', owner, revision: revision + 1, updatedAt, snapshot: event.snapshot } });
+            let account = await find(accountId);
+            if (!account) {
+                await records.doc(accountId).set({ data: { kind: 'account', registered: true, registeredAt: new Date(), createdAt: new Date(), nickname: '', avatarFileID: '' } });
+            } else if (!isRegistered(account)) {
+                await records.doc(accountId).update({ data: { registered: true, registeredAt: new Date() } });
+            }
+            return { ok: true, revision: revision + 1, updatedAt };
+        }
+
+        if (event.action === 'sync-pull') {
+            const snapshot = await find(syncId);
+            if (!snapshot) return { ok: false, code: 'no-cloud-snapshot' };
+            return { ok: true, snapshot: snapshot.snapshot, revision: snapshot.revision, updatedAt: snapshot.updatedAt };
+        }
+
+        if (event.action === 'sync-delete') {
+            const snapshot = await find(syncId);
+            if (!snapshot) return { ok: true, exists: false };
+            if (event.expectedRevision !== snapshot.revision) return { ok: false, code: 'sync-conflict', revision: snapshot.revision, updatedAt: snapshot.updatedAt };
+            await records.doc(syncId).remove();
+            return { ok: true, exists: false };
         }
 
         if (event.action === 'publish') {
-            if (!await find(accountId)) return { ok: false, code: 'registration-required' };
+            if (!isRegistered(await find(accountId))) return { ok: false, code: 'registration-required' };
             const report = sharedReport(event.report);
             const token = randomBytes(16).toString('hex');
             await records.doc('s-' + token).set({

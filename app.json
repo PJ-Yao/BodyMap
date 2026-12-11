@@ -10,7 +10,7 @@
     "navigationBarTitleText": "BodyMap",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f5f5f7",
+    "backgroundColor": "#f2f2f7",
     "backgroundTextStyle": "light",
     "pageOrientation": "auto"
   },
@@ -18,10 +18,10 @@
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
   "tabBar": {
-    "color": "#626773",
+    "color": "#6e6e73",
     "selectedColor": "#007aff",
     "backgroundColor": "#ffffff",
-    "borderStyle": "black",
+    "borderStyle": "white",
     "list": [
       {
         "pagePath": "pages/index/index",
@@ -37,7 +37,7 @@
       },
       {
         "pagePath": "pages/settings/settings",
-        "text": "设置",
+        "text": "我的",
         "iconPath": "assets/icons/tab-settings.png",
         "selectedIconPath": "assets/icons/tab-settings-on.png"
       }

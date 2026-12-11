@@ -7,6 +7,7 @@ const sessionCore = require('../../utils/core/session');
 const { parseTags } = require('../../utils/core/tags');
 const reportCore = require('../../utils/core/report');
 const bodyRender = require('../../utils/body-render');
+const profileList = require('../../utils/profile-list');
 
 const clone = function (value) { return JSON.parse(JSON.stringify(value)); };
 const now = function () { return new Date().toISOString(); };
@@ -28,12 +29,12 @@ const ZOOM_GROUPS = [
 
 const TREATMENTS = ['运动训练', '手法放松'];
 const SCALE = Array.from({ length: 11 }, function (_, i) {
-    return { n: i, color: bodyRender.color(i) };
+    return { n: i };
 });
 
 function meaning(n) {
-    if (n === null || n === undefined) return t('选择此刻的疼痛等级');
-    return n + ' / 10 · ' + (n === 0 ? t('无痛') : n <= 3 ? t('轻度疼痛') : n <= 6 ? t('中度疼痛') : t('重度疼痛'));
+    if (n === null || n === undefined) return '';
+    return n === 0 ? t('无痛') : n <= 3 ? t('轻度疼痛') : n <= 6 ? t('中度疼痛') : t('重度疼痛');
 }
 
 function groupZoneChoices(zones) {
@@ -67,9 +68,12 @@ Page({
         ui: ui(),
         authState: 'checking',
         authError: '',
+        dbReady: false,
         error: '',
         notice: '',
-        ownerName: t('我的记录'),
+        ownerName: t('无名氏'),
+        ownerInitial: t('无名氏').slice(0, 1),
+        currentProfileId: 'self',
         view: 'front',
         wide: false,
         figures: [],
@@ -84,16 +88,21 @@ Page({
         complete: false,
         revealBaseline: false,
         progressText: '',
+        phaseSummary: '',
         progressPercent: 0,
         drawerHint: t('点一条记录可修改分数或备注。'),
         records: [],
         painOpen: false,
+        savedFeedback: false,
+        savedPulseZone: '',
+        savedPulseView: '',
+        areaMotion: 0,
         selected: null,
         selectedName: t('请选择身体部位'),
+        selectedViewLabel: t('正面'),
         selectionHint: t('疼痛等级'),
         draftLevel: null,
         draftText: '—',
-        draftColor: '#999',
         draftNote: '',
         noteOpen: false,
         painMeaning: meaning(null),
@@ -159,7 +168,9 @@ Page({
             const wide = space.width >= 560;
             const viewWidth = wide ? (space.width - 24) / 2 : space.width;
             const viewHeight = wide ? space.height - 24 : space.height;
-            this.figureH = Math.max(1, Math.floor(Math.min(viewHeight, viewWidth / widestRatio)));
+            const windowInfo = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+            const heightLimit = Math.round(windowInfo.windowHeight * (wide ? 0.56 : 0.52));
+            this.figureH = Math.max(1, Math.floor(Math.min(viewHeight, viewWidth / widestRatio, heightLimit)));
             if (wide !== this.data.wide) {
                 this.setData({ wide }, () => this.resizeFigure());
             }
@@ -178,7 +189,7 @@ Page({
         syncPage(this, 'BodyMap');
         syncTabs();
         this.setData({ registered: account.isRegistered(), zoomGroups: ZOOM_GROUPS.map(group => ({ ...group, name: t(group.name), icon: areaIcon(group.ids[0]) })) });
-        if (account.configured) account.status().then(registered => { this.setData({ registered }); if (registered && this.db) this.drawProfiles(); }).catch(() => {});
+        if (account.configured) account.status().then(status => { this.setData({ registered: status.registered }); if (status.registered && this.db) this.drawProfiles(); }).catch(() => {});
         this.restore();
     },
 
@@ -212,6 +223,7 @@ Page({
             this.setData({ undoVisible: false });
         }
         this.db = result.store;
+        this.setData({ dbReady: true });
         this.revealBaseline = false;
         this.refresh();
         this.draw();
@@ -231,18 +243,48 @@ Page({
 
     drawProfiles() {
         if (!this.db) return;
-        const q = (this.data.profileSearch || '').trim().toLowerCase();
-        const list = this.db.profiles.filter(p => (p.name + ' ' + (p.tags || []).join(' ')).toLowerCase().includes(q)).map(p => ({
-            id: p.id, name: profileName(p), tags: (p.tags || []).join(' · '),
-            count: this.db.sessions.filter(r => r.clientId === p.id).length, current: p.id === this.db.session.clientId,
-        }));
+        const list = profileList.buildProfileList(this.db, { query: this.data.profileSearch, selectedId: this.db.session.clientId });
         this.setData({ profiles: list });
     },
 
-    editCurrentProfile() {
-        wx.navigateTo({ url: '/pages/profile-edit/profile-edit?id=' + encodeURIComponent(this.db.session.clientId) });
-    },
     editProfile(event) { wx.navigateTo({ url: '/pages/profile-edit/profile-edit?id=' + encodeURIComponent(event.currentTarget.dataset.id) }); },
+    onProfileItemTap(event) { this.requestProfile(event); },
+    openProfileActions(event) {
+        const id = event.currentTarget.dataset.id;
+        const actions = [t('编辑对象')];
+        if (id !== 'self') actions.push(t('删除对象'));
+        wx.showActionSheet({ itemList: actions, success: result => {
+            if (result.tapIndex === 0) this.editProfile({ currentTarget: { dataset: { id } } });
+            else if (id !== 'self') this.confirmDeleteProfile(id);
+        } });
+    },
+    confirmDeleteProfile(id) {
+        const profile = this.db && this.db.profiles.find(item => item.id === id);
+        if (!profile || id === 'self') return;
+        const usage = profileList.profileUsage(this.db, id);
+        wx.showModal({
+            title: t('删除对象？'),
+            content: t('将删除{name}、{sessions} 条已存档记录和 {drafts} 份未完成记录。仅删除本机数据，云端副本不受影响。此操作无法撤销。', { name: profileName(profile), sessions: usage.sessions, drafts: usage.drafts }),
+            confirmText: t('删除对象'), confirmColor: '#ff3b30', cancelText: t('取消'),
+            success: result => { if (result.confirm) this.deleteProfile(id); },
+        });
+    },
+    async deleteProfile(id) {
+        if (!this.db || id === 'self') return;
+        const db = clone(this.db);
+        const fallback = db.profiles.find(profile => profile.id === 'self') || db.profiles.find(profile => profile.id !== id);
+        if (!fallback) return;
+        db.profiles = db.profiles.filter(profile => profile.id !== id);
+        db.sessions = db.sessions.filter(record => record.clientId !== id);
+        db.drafts = db.drafts.filter(record => record.clientId !== id);
+        if (db.session.clientId === id) db.session = sessionCore.fresh(fallback.id, store.newId(), now());
+        const result = await store.save(db);
+        if (result.error) { this.setData({ error: result.error.message }); return; }
+        this.db = db;
+        this.undoSnapshot = null;
+        this.setData({ undoVisible: false, notice: t('对象及其记录已删除'), profilesOpen: false, error: '' });
+        this.refresh(); this.draw();
+    },
     createProfile() {
         if (!this.data.registered) return;
         wx.navigateTo({ url: '/pages/profile-edit/profile-edit' });
@@ -280,25 +322,32 @@ Page({
             await account.register(); this.setData({ registered: true });
             if (this.data.profilesOpen) this.drawProfiles();
         } catch (error) {
-            this.setData({ accountNotice: t(account.configured ? '微信注册暂不可用，请重试。' : '微信注册尚未部署，仍可在本机记录。') });
+            this.setData({ accountNotice: t(account.configured ? '开启多人档案暂不可用，请重试。' : '云端多人档案尚未配置，仍可在本机记录。') });
         } finally { this.setData({ registering: false }); }
     },
     async registerAndArchive() {
         if (this.data.registering || this.data.archiving) return;
         this.setData({ registering: true, accountNotice: '' });
         try { await account.register(); this.setData({ registered: true, confirmOpen: false }); await this.applyArchive(); }
-        catch (error) { this.setData({ accountNotice: t(account.configured ? '微信注册暂不可用，请重试。' : '微信注册尚未部署，仍可在本机记录。'), confirmOpen: true }); }
+        catch (error) { this.setData({ accountNotice: t(account.configured ? '开启多人档案暂不可用，请重试。' : '云端多人档案尚未配置，仍可在本机记录。'), confirmOpen: true }); }
         finally { this.setData({ registering: false }); }
     },
 
     requestArchive() {
         if (this.data.registered) { this.applyArchive(); return; }
-        this.setData({ confirmOpen: true, confirmTitle: t('保存这次记录？'), confirmText: t('注册微信后可管理多个记录对象并分享报告。也可以先只保存在本机。'), confirmAction: 'archiveGuest' });
+        if (this.db.sessions.length >= 10) {
+            this.ask(t('本机已保存 10 条记录'), t('本机模式最多保留 10 条已完成存档；当前记录和草稿不计入。继续保存会永久替换最早的一条已完成记录。想保留全部记录，请先导出备份或开启云端同步。'), 'replaceOldest');
+            return;
+        }
+        this.setData({ confirmOpen: true, confirmTitle: t('保存这次记录？'), confirmText: t('开启多人档案与分享；身体记录仍保存在本机。也可先仅在本机存档。'), confirmAction: 'archiveGuest' });
+    },
+    goMySync() {
+        this.cancelConfirm();
+        wx.switchTab({ url: '/pages/settings/settings' });
     },
     async archiveGuestLocal() {
-        this.closeConfirm();
+        this.setData({ confirmOpen: false, confirmAction: '' });
         await this.applyArchive();
-        if (this.db && this.db.sessions.length) this.setData({ notice: t('已仅保存在本机。注册后可管理多个记录对象并分享报告。') });
     },
 
     // ---------- 人体图 ----------
@@ -424,14 +473,16 @@ Page({
             guidedPosition: guided ? s.before.length - remaining.length + 1 : 0,
             guidedTotal: guided ? s.before.length : 0,
             guidedHasNext: remaining.length > 1,
+            areaMotion: guided ? (this.data.areaMotion ? 0 : 1) : 0,
             painOpen: true,
+            savedFeedback: false,
             selected: id,
             selectedIcon: areaIcon(id),
             selectedName: label({ view: this.data.view, zoneId: id }),
+            selectedViewLabel: this.data.view === 'front' ? t('正面') : t('背面'),
             selectionHint: s.stage === 'after' ? t('本次复测') : t('疼痛等级'),
             draftLevel: current ? current.level : null,
             draftText: current ? String(current.level) : '—',
-            draftColor: current ? bodyRender.color(current.level) : '#999',
             draftNote: current ? current.note || '' : '',
             noteOpen: !!(current && current.note),
             painMeaning: meaning(current ? current.level : null),
@@ -458,13 +509,13 @@ Page({
     },
 
     closePain() {
-        this.setData({ painOpen: false, selected: null, guidedPosition: 0, guidedTotal: 0, guidedHasNext: false }, () => this.draw());
+        this.setData({ painOpen: false, selected: null, guidedPosition: 0, guidedTotal: 0, guidedHasNext: false, savedFeedback: false }, () => this.draw());
     },
 
     setDraft(event) {
         const n = Number(event.currentTarget.dataset.n);
         if (!this.data.painOpen || this.data.savingPain || !Number.isInteger(n) || n < 0 || n > 10) return;
-        this.setData({ draftLevel: n, draftText: String(n), draftColor: bodyRender.color(n), painMeaning: meaning(n), canConfirm: true });
+        this.setData({ draftLevel: n, draftText: String(n), painMeaning: meaning(n), canConfirm: true });
     },
 
     toggleNote() {
@@ -495,8 +546,13 @@ Page({
         try {
             const ok = await this.commit(next, t('已记录 ') + n + '/10');
             if (!ok) return;
+            this.setData({ savedFeedback: true, savedPulseZone: '', savedPulseView: '' }, () => {
+                this.setData({ savedPulseZone: record.zoneId, savedPulseView: record.view });
+            });
             const pending = this.data.guidedPosition ? this.nextPending(next) : null;
             if (pending) {
+                // Give the saved mark and the brief success cue time to register before moving on.
+                await new Promise(resolve => setTimeout(resolve, 420));
                 this.openRecord(pending.view, pending.zoneId, true);
                 return;
             }
@@ -607,7 +663,7 @@ Page({
         this.refresh();
     },
 
-    async applyArchive() {
+    async applyArchive(replaceOldest) {
         if (this.data.archiving || !this.db || this.db.session.stage !== 'after' || !sessionCore.allPaired(this.db.session)) return;
         const db = clone(this.db);
         const s = db.session;
@@ -617,6 +673,11 @@ Page({
         } catch (e) {
             this.setData({ error: e.message || t('无法存档') });
             return;
+        }
+        if (replaceOldest && !this.data.registered && db.sessions.length >= 10) {
+            const oldest = db.sessions.reduce((oldestIndex, session, index, rows) =>
+                new Date(session.startedAt) < new Date(rows[oldestIndex].startedAt) ? index : oldestIndex, 0);
+            db.sessions.splice(oldest, 1);
         }
         db.sessions.unshift(done);
         db.session = sessionCore.fresh(s.clientId, store.newId(), now());
@@ -768,6 +829,11 @@ Page({
     async performConfirm() {
         const action = this.data.confirmAction;
         if (action === 'archiveGuest') { await this.registerAndArchive(); return; }
+        if (action === 'replaceOldest') {
+            this.setData({ confirmOpen: false, confirmAction: '' });
+            await this.applyArchive(true);
+            return;
+        }
         this.setData({ confirmOpen: false, confirmAction: '' });
         if (action === 'discardPain') {
             this.closePain();
@@ -885,7 +951,9 @@ Page({
 
         this.setData({
             ownerName: this.ownerOf(s),
-            isSelf: s.clientId === 'self' && this.ownerOf(s) === t('我的记录'),
+            ownerInitial: this.ownerOf(s).slice(0, 1),
+            currentProfileId: s.clientId,
+            isSelf: s.clientId === 'self',
             heading: heading,
             intro: intro,
             after: after,
@@ -896,6 +964,7 @@ Page({
             primaryText: primaryText,
             primaryDisabled: primaryDisabled,
             progressText: t('已复测 {done}/{total}', { done: paired, total: s.before.length }),
+            phaseSummary: s.stage === 'done' ? t('本次已完成') : after ? (complete ? t('复测完成 · {done}/{total}', { done: paired, total: s.before.length }) : t('复测中 · {done}/{total}', { done: paired, total: s.before.length })) : s.before.length ? t('初测 · 已记录 {count} 处', { count: s.before.length }) : t('初测 · 尚未开始'),
             progressPercent: Math.round(paired / Math.max(1, s.before.length) * 100),
             drawerHint: complete ? t('核对初测与复测数值，点击可修改。') : after ? t('点「待复测」开始评分。') : t('点一条记录可修改分数或备注。'),
         }, () => this.resizeFigure());

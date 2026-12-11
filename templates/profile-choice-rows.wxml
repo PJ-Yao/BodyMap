@@ -1,0 +1,13 @@
+<template name="profile-choice-rows">
+    <view wx:for="{{items}}" wx:key="id" class="profile-choice {{item.selected ? 'selected' : ''}}">
+        <view class="profile-choice-select" data-id="{{item.id}}" bindtap="onProfileItemTap">
+            <view class="profile-choice-mark">{{item.initial}}</view>
+            <view class="profile-choice-copy">
+                <text class="profile-choice-name">{{item.name}} <text wx:if="{{item.selected}}" class="profile-selected">✓ {{ui.current_record_subject}}</text></text>
+                <text class="profile-choice-detail">{{item.detail}}</text>
+                <text wx:if="{{item.tags}}" class="profile-choice-tags">{{item.tags}}</text>
+            </view>
+        </view>
+        <button wx:if="{{item.id !== 'all'}}" class="profile-choice-more" data-id="{{item.id}}" aria-label="{{ui.manage_profiles}} {{item.name}}" catchtap="openProfileActions">•••</button>
+    </view>
+</template>

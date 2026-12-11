@@ -1,9 +1,9 @@
-const account = require('../../utils/account');
 const { t, ui, syncPage, syncTabs, label, profileName } = require('../../utils/i18n');
 const store = require('../../utils/store');
 const anatomy = require('../../utils/core/anatomy');
 const sessionCore = require('../../utils/core/session');
 const { validate } = require('../../utils/core/repository');
+const profileList = require('../../utils/profile-list');
 
 const clone = function (value) { return JSON.parse(JSON.stringify(value)); };
 const now = function () { return new Date().toISOString(); };
@@ -24,6 +24,42 @@ function sessionSummary(session) {
         : t('已保存记录详情，尚未评分');
 }
 
+const ZONE_ALIASES = {
+    '头部': ['头', 'head'], '颈部': ['脖子', '颈椎', 'neck'], '颈部中央': ['脖子', '颈椎', 'neck'],
+    '肩颈交界': ['肩颈', '斜方肌', 'trapezius'], '肩部': ['肩膀', 'shoulder'],
+    '上臂': ['胳膊', 'upper arm'], '肘部': ['肘', 'elbow'], '前臂': ['小臂', 'forearm'],
+    '手腕': ['腕部', 'wrist'], '手部': ['手掌', 'hand'], '胸部': ['胸口', 'chest'],
+    '腹部': ['肚子', 'abdomen'], '上背部': ['上背', 'upper back'], '下背部': ['腰', '腰部', 'lower back'],
+    '骨盆': ['髋骨', 'pelvis'], '髋部': ['胯', 'hip'], '臀髋部': ['臀部', '屁股', 'hip'],
+    '大腿': ['thigh'], '膝部': ['膝盖', 'knee'], '小腿': ['calf'], '踝部': ['脚踝', 'ankle'], '足部': ['脚', '足', 'foot'],
+};
+
+function searchText(value) {
+    return String(value == null ? '' : value).normalize('NFKC').toLocaleLowerCase().replace(/[，,。；;：:、|/]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function searchTokens(value) {
+    return searchText(value).split(' ').filter(Boolean);
+}
+
+function dateSearchText(value) {
+    const date = dateText(value);
+    return date ? date + ' ' + date.replace(/-/g, '') + ' ' + date.replace(/-/g, '/') : '';
+}
+
+function sessionSearchText(session, profile) {
+    const values = [profile && profile.name, ...(profile?.tags || []), profile?.note, profile?.birthYear, profile?.height, profile?.weight,
+        session.startedAt, dateText(session.startedAt), dateSearchText(session.startedAt), session.completedAt, dateText(session.completedAt), dateSearchText(session.completedAt), ...(session.tags || []),
+        ...(session.treatment?.items || []), session.treatment?.note, session.stage, sessionSummary(session),
+        ...['初测', '复测', '存档', '疼痛'].flatMap(word => session.before.concat(session.after).map(item => word + ' ' + item.level))];
+    for (const measurement of [...(session.before || []), ...(session.after || [])]) {
+        const rawName = anatomy.label(measurement);
+        const baseName = rawName.replace(/^[左右]/, '');
+        values.push(rawName, label(measurement), baseName, ...(ZONE_ALIASES[baseName] || []), measurement.level, 'NRS ' + measurement.level, '疼痛 ' + measurement.level, measurement.note, dateText(measurement.at), dateSearchText(measurement.at));
+    }
+    return searchText(values.filter(value => value !== undefined && value !== null).join(' '));
+}
+
 Page({
     data: {
         ui: ui(),
@@ -32,23 +68,33 @@ Page({
         error: '',
         notice: '',
         search: '',
-        filtersOpen: false,
+        scopeProfileId: 'current',
         backupOpen: false,
-        allProfiles: false,
-        registered: account.isRegistered(),
         tagOptions: [t('全部标签')],
         tagIndex: 0,
+        scopeNames: [],
+        scopeIndex: 0,
+        profileCount: 1,
+        profilePickerOpen: false,
+        profilePickerSearch: '',
+        profileChoices: [],
+        hasSearch: false,
         filtered: [],
+        filteredDrafts: [],
+        unfinishedCount: 0,
         allCount: 0,
-        drafts: [],
         currentRecord: null,
     },
 
     onShow() {
         syncPage(this, '身体档案');
         syncTabs();
-        this.setData({ registered: account.isRegistered() });
-        if (account.configured) account.status().then(registered => { this.setData({ registered }); if (!registered) this.setData({ allProfiles: false }, () => this.refresh()); }).catch(() => {});
+        try {
+            if (wx.getStorageSync('bodymap.archive.openBackup')) {
+                wx.removeStorageSync('bodymap.archive.openBackup');
+                this.setData({ backupOpen: true });
+            }
+        } catch (error) { /* Backup options can still be opened manually. */ }
         this.restore();
     },
 
@@ -91,22 +137,29 @@ Page({
         const s = this.db.session;
         const profile = this.db.profiles.find(function (p) { return p.id === s.clientId; });
 
-        const allTags = [];
-        this.db.sessions.forEach(function (r) { self.tagsOf(r).forEach(function (t) { allTags.push(t); }); });
-        const tagOptions = [t('全部标签')].concat(Array.from(new Set(allTags)).sort());
+        const profiles = this.db.profiles;
+        const scopeOptions = [{ id: 'all', name: t('全部对象') }].concat(profiles.map(p => ({ id: p.id, name: profileName(p) })));
+        if (this.data.scopeProfileId === 'current') this.data.scopeProfileId = s.clientId;
+        let scopeProfileId = this.data.scopeProfileId;
+        if (scopeProfileId !== 'all' && !profiles.some(p => p.id === scopeProfileId)) scopeProfileId = s.clientId;
+        const scopeIndex = Math.max(0, scopeOptions.findIndex(option => option.id === scopeProfileId));
+        const scoped = record => scopeProfileId === 'all' || record.clientId === scopeProfileId;
+        const scopeSessions = this.db.sessions.filter(scoped);
+        const scopeDrafts = this.db.drafts.filter(d => sessionCore.hasDraft(d) && scoped(d));
+        const scopeCurrent = sessionCore.hasDraft(s) && scoped(s) ? [s] : [];
+        const pool = [...scopeSessions, ...scopeDrafts, ...scopeCurrent];
+        const allTags = Array.from(new Set(pool.flatMap(record => this.tagsOf(record)))).sort((a, b) => a.localeCompare(b));
+        const tagOptions = [t('全部标签')].concat(allTags);
         const tagIndex = Math.min(this.data.tagIndex, tagOptions.length - 1);
         const tag = tagIndex ? tagOptions[tagIndex] : '';
+        const tokens = searchTokens(this.data.search);
+        const matches = record => {
+            const owner = profiles.find(p => p.id === record.clientId);
+            const hay = sessionSearchText(record, owner);
+            return tokens.every(token => hay.includes(token)) && (!tag || this.tagsOf(record).includes(tag));
+        };
 
-        const query = (this.data.search || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const visible = this.db.sessions.filter(function (r) {
-            if ((!self.data.registered || !self.data.allProfiles) && r.clientId !== s.clientId) return false;
-            const owner = self.db.profiles.find(function (p) { return p.id === r.clientId; });
-            const parts = r.before.concat(r.after).flatMap(record => [anatomy.label(record), label(record)]);
-            const hay = [owner ? owner.name : '', r.startedAt, dateText(r.startedAt)]
-                .concat(self.tagsOf(r), parts).join(' ').toLowerCase();
-            return query.every(function (q) { return hay.indexOf(q) >= 0; })
-                && (!tag || self.tagsOf(r).indexOf(tag) >= 0);
-        }).sort(function (a, b) { return new Date(b.startedAt) - new Date(a.startedAt); });
+        const visible = scopeSessions.filter(matches).sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt));
 
         const filtered = visible.map(function (r) {
             const parts = Array.from(new Set(r.before.concat(r.after).map(label)));
@@ -117,26 +170,33 @@ Page({
                 date: dateText(r.startedAt),
                 parts: parts.length ? parts.join('、') : t('无部位记录'),
                 tags: self.tagsOf(r).join(' · '),
+                scores: Array.from(new Set(r.before.concat(r.after).map(record => record.level))).sort((a, b) => a - b).join(' · '),
             };
         });
 
-        const drafts = this.db.drafts
-            .filter(d => d.clientId === s.clientId && sessionCore.hasDraft(d))
-            .map(d => ({ id: d.id, date: dateText(d.startedAt), summary: sessionSummary(d) }));
+        const filteredDrafts = scopeDrafts.filter(matches).sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt)).map(d => {
+            const owner = profiles.find(p => p.id === d.clientId);
+            return { id: d.id, date: dateText(d.startedAt), owner: profileName(owner, '未归属'), summary: sessionSummary(d), parts: Array.from(new Set(d.before.concat(d.after).map(label))).join('、'), tags: this.tagsOf(d).join(' · ') };
+        });
+        const currentRecord = scopeCurrent.length && matches(s) ? {
+            id: s.id, summary: sessionSummary(s), owner: profileName(profile, '未归属'), date: dateText(s.startedAt),
+            parts: Array.from(new Set(s.before.concat(s.after).map(label))).join('、'),
+        } : null;
 
         this.setData({
-            registered: this.data.registered,
+            scopeProfileId,
+            scopeNames: scopeOptions.map(option => option.name),
+            scopeIndex,
+            profileCount: profiles.length,
+            hasSearch: !!(this.data.search || tagIndex),
             tagOptions: tagOptions,
             tagIndex: tagIndex,
             filtered: filtered,
-            allCount: this.db.sessions.length,
-            drafts: drafts,
-            currentRecord: sessionCore.hasDraft(s) ? { summary: sessionSummary(s) } : null,
+            filteredDrafts,
+            unfinishedCount: filteredDrafts.length + (currentRecord ? 1 : 0),
+            allCount: scopeSessions.length,
+            currentRecord,
         });
-    },
-
-    toggleFilters() {
-        this.setData({ filtersOpen: !this.data.filtersOpen });
     },
 
     toggleBackup() {
@@ -147,8 +207,79 @@ Page({
         this.setData({ search: event.detail.value }, () => this.refresh());
     },
 
-    toggleAll() {
-        this.setData({ allProfiles: !this.data.allProfiles }, () => this.refresh());
+    clearSearch() {
+        this.setData({ search: '', tagIndex: 0 }, () => this.refresh());
+    },
+
+    openProfilePicker() {
+        this.setData({ profilePickerOpen: true, profilePickerSearch: '' }, () => this.refreshProfileChoices());
+    },
+
+    closeProfilePicker() {
+        this.setData({ profilePickerOpen: false, profilePickerSearch: '', profileChoices: [] });
+    },
+
+    onProfilePickerSearch(event) {
+        this.setData({ profilePickerSearch: event.detail.value }, () => this.refreshProfileChoices());
+    },
+
+    refreshProfileChoices() {
+        if (!this.db) return;
+        const choices = profileList.buildProfileList(this.db, {
+            query: this.data.profilePickerSearch, selectedId: this.data.scopeProfileId, includeAll: true,
+        });
+        this.setData({ profileChoices: choices });
+    },
+
+    selectProfileChoice(event) {
+        const id = event.currentTarget.dataset.id;
+        this.setData({ profilePickerOpen: false, profilePickerSearch: '', scopeProfileId: id, tagIndex: 0 }, () => this.refresh());
+    },
+
+    onProfileItemTap(event) { this.selectProfileChoice(event); },
+
+    editProfile(event) {
+        wx.navigateTo({ url: '/pages/profile-edit/profile-edit?id=' + encodeURIComponent(event.currentTarget.dataset.id) });
+    },
+
+    createProfile() { wx.navigateTo({ url: '/pages/profile-edit/profile-edit' }); },
+
+    openProfileActions(event) {
+        const id = event.currentTarget.dataset.id;
+        const actions = [t('编辑对象')];
+        if (id !== 'self') actions.push(t('删除对象'));
+        wx.showActionSheet({ itemList: actions, success: result => {
+            if (result.tapIndex === 0) this.editProfile({ currentTarget: { dataset: { id } } });
+            else if (id !== 'self') this.confirmDeleteProfile(id);
+        } });
+    },
+
+    confirmDeleteProfile(id) {
+        const profile = this.db && this.db.profiles.find(item => item.id === id);
+        if (!profile || id === 'self') return;
+        const usage = profileList.profileUsage(this.db, id);
+        wx.showModal({
+            title: t('删除对象？'),
+            content: t('将删除{name}、{sessions} 条已存档记录和 {drafts} 份未完成记录。仅删除本机数据，云端副本不受影响。此操作无法撤销。', { name: profileName(profile), sessions: usage.sessions, drafts: usage.drafts }),
+            confirmText: t('删除对象'), confirmColor: '#ff3b30', cancelText: t('取消'),
+            success: result => { if (result.confirm) this.deleteProfile(id); },
+        });
+    },
+
+    async deleteProfile(id) {
+        if (!this.db || id === 'self') return;
+        const db = clone(this.db);
+        const fallback = db.profiles.find(profile => profile.id === 'self') || db.profiles.find(profile => profile.id !== id);
+        if (!fallback) return;
+        db.profiles = db.profiles.filter(profile => profile.id !== id);
+        db.sessions = db.sessions.filter(record => record.clientId !== id);
+        db.drafts = db.drafts.filter(record => record.clientId !== id);
+        if (db.session.clientId === id) db.session = sessionCore.fresh(fallback.id, store.newId(), now());
+        const result = await store.save(db);
+        if (result.error) { this.setData({ error: result.error.message }); return; }
+        this.db = db;
+        this.setData({ scopeProfileId: this.data.scopeProfileId === id ? 'all' : this.data.scopeProfileId, profilePickerOpen: false, notice: t('对象及其记录已删除'), error: '' });
+        this.refresh();
     },
 
     onTagChange(event) {
@@ -177,31 +308,36 @@ Page({
 
     restoreDraft(event) {
         const id = event.currentTarget.dataset.id;
+        const draft = this.db.drafts.find(d => d.id === id);
+        if (!draft) return;
+        this.pendingDraftId = id;
         if (!sessionCore.hasDraft(this.db.session)) {
             this.applyRestoreDraft(id);
             return;
         }
         wx.showModal({
             title: t('继续这份草稿？'),
-            content: t('当前记录会先暂存，你稍后可以回来继续。'),
+            content: t('当前对象的未完成记录会先存为草稿，再打开 {name} 的草稿。', { name: profileName(this.db.profiles.find(p => p.id === draft.clientId)) }),
             confirmText: t('暂存继续'),
             cancelText: t('取消'),
-            success: result => { if (result.confirm) this.applyRestoreDraft(id); },
+            success: result => { if (result.confirm) this.applyRestoreDraft(id); else this.pendingDraftId = null; },
         });
     },
 
     async applyRestoreDraft(id) {
         const db = clone(store.snapshot() || this.db);
-        const position = db.drafts.findIndex(d => d.id === id && d.clientId === db.session.clientId);
-        if (position < 0) return;
+        const position = db.drafts.findIndex(d => d.id === id);
+        if (position < 0) { this.pendingDraftId = null; return; }
         const [draft] = db.drafts.splice(position, 1);
         if (sessionCore.hasDraft(db.session)) db.drafts.unshift(db.session);
         db.session = draft;
         const result = await store.save(db);
         if (result.error) {
+            this.pendingDraftId = null;
             this.setData({ error: t('恢复失败：') + result.error.message });
             return;
         }
+        this.pendingDraftId = null;
         this.db = db;
         this.resumeCurrent();
     },

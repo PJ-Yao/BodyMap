@@ -10,19 +10,16 @@
             data-id="{{choice.id}}" aria-label="{{choice.label}}" bindtap="chooseZone">{{choice.side}}</button>
     </view>
 </template>
+<import src="../../templates/profile-choice-rows.wxml" />
 
-<view class="page">
-    <view wx:if="{{registered}}" class="profile-context">
-        <view class="profile-context-main">
-            <text class="profile-context-label">{{ui.recording_for}}</text>
-            <text class="profile-context-name">{{ownerName}}</text>
-        </view>
-        <view class="profile-context-actions">
-            <button bindtap="editCurrentProfile">{{ui.edit_profile}}</button>
-            <button bindtap="openProfiles">{{ui.switch_profile}}</button>
-        </view>
+<view class="page {{undoVisible ? 'page-undo-visible' : ''}}">
+    <view class="title-row">
+        <view class="headline">{{heading}}</view>
+        <button wx:if="{{dbReady && registered}}" class="profile-avatar-button" bindtap="openProfiles" aria-label="{{ui.recording_for}} {{ownerName}}">
+            <text>{{ownerInitial}}</text>
+        </button>
     </view>
-    <view class="headline">{{heading}}</view>
+    <view wx:if="{{phaseSummary}}" class="stage-pill">{{phaseSummary}}</view>
     <view class="intro">{{intro}}</view>
     <view class="error" wx:if="{{error}}">{{error}}</view>
 
@@ -42,7 +39,7 @@
                 <block wx:for="{{figure.markers}}" wx:key="id">
                     <view wx:if="{{item.focused}}" class="body-mark body-focus" style="{{item.position}};width:{{item.width}}%;height:{{item.height}}%"></view>
                     <view wx:if="{{item.pending}}" class="body-mark body-pending" style="{{item.position}};width:{{figure.canvasW * 0.075}}px;height:{{figure.canvasW * 0.075}}px"></view>
-                    <view wx:if="{{item.value !== null}}" class="body-mark body-score" style="{{item.position}};background:{{item.color}};width:{{figure.canvasW * 0.086}}px;height:{{figure.canvasW * 0.086}}px;font-size:{{figure.canvasW * (item.value === 10 ? 0.041 : 0.051)}}px">{{item.value}}</view>
+                    <view wx:if="{{item.value !== null}}" class="body-mark body-score {{savedPulseView === figure.view && savedPulseZone === item.id ? 'body-score-saved' : ''}}" style="{{item.position}};background:{{item.color}};width:{{figure.canvasW * 0.086}}px;height:{{figure.canvasW * 0.086}}px;font-size:{{figure.canvasW * (item.value === 10 ? 0.041 : 0.051)}}px">{{item.value}}</view>
                 </block>
                 <view id="body-{{figure.view}}" data-view="{{figure.view}}" class="body-hit-area" bindtap="onCanvasTap"></view>
             </view>
@@ -66,20 +63,31 @@
 <view wx:if="{{painOpen}}" class="sheet-mask pain-mask" bindtap="requestClosePain"></view>
 <view wx:if="{{painOpen}}" class="sheet pain-sheet">
     <view class="sheet-handle"></view>
-    <view class="pain-head">
-        <view class="grow">
-            <text class="eyebrow">{{selectionHint}}{{guidedPosition ? ' · ' + guidedPosition + '/' + guidedTotal : ''}}</text>
-            <view class="area-label"><image class="area-icon" src="{{selectedIcon}}" mode="aspectFit" /><text class="sheet-title">{{selectedName}}</text></view>
-        </view>
-        <text class="value" style="color:{{draftColor}}">{{draftText}}</text>
+    <view class="pain-topline">
+        <text class="pain-stage">{{selectionHint}}{{guidedPosition ? ' · ' + guidedPosition + '/' + guidedTotal : ''}}</text>
         <button class="close" aria-label="{{ui.close_pain_rating}}" bindtap="requestClosePain">×</button>
     </view>
+    <view class="pain-area-card {{guidedPosition ? (areaMotion ? 'area-arrive-b' : 'area-arrive-a') : ''}}">
+        <view class="pain-area-icon"><image src="{{selectedIcon}}" mode="aspectFit" /></view>
+        <view class="pain-area-copy">
+            <text class="pain-area-kicker">{{ui.being_assessed}}</text>
+            <text class="pain-area-name">{{selectedName}}</text>
+        </view>
+        <text class="pain-view-tag">{{selectedViewLabel}}</text>
+        <text wx:if="{{savedFeedback}}" class="saved-feedback">✓ {{ui.area_saved}}</text>
+    </view>
     <view class="pain-content">
-        <text class="meaning">{{painMeaning}}</text>
+        <view class="score-heading">
+            <view class="score-prompt">
+                <text class="score-prompt-title">{{ui.current_pain_level}}</text>
+                <text class="score-prompt-hint">{{ui.choose_based_on_current_feeling}}</text>
+            </view>
+            <view wx:if="{{draftLevel !== null}}" class="selected-score"><text>{{draftText}}</text><text class="selected-score-unit">/10</text></view>
+        </view>
+        <text wx:if="{{draftLevel !== null}}" class="meaning">{{painMeaning}}</text>
         <view class="scale">
             <button wx:for="{{scale}}" wx:key="n" data-n="{{item.n}}"
                 class="level {{draftLevel === item.n ? 'level-on' : ''}}"
-                style="color:{{item.color}};border-color:{{item.color}}"
                 aria-label="{{item.n}} 分{{draftLevel === item.n ? ui.selected : ''}}"
                 bindtap="setDraft">{{item.n}}</button>
         </view>
@@ -223,12 +231,20 @@
         <view wx:if="{{confirmAction === 'archiveGuest'}}" class="archive-onboarding">
             <text class="error" wx:if="{{accountNotice}}">{{accountNotice}}</text>
             <button class="primary" disabled="{{registering}}" bindtap="registerAndArchive">{{registering ? ui.registering : ui.wechat_sign_up_and_save}}</button>
-            <button class="confirm-cancel local-save" disabled="{{archiving}}" bindtap="archiveGuestLocal">{{ui.save_locally_only}}</button>
+            <button class="confirm-cancel local-save" disabled="{{archiving}}" bindtap="archiveGuestLocal">{{ui.skip_register_save_local}}</button>
             <button class="link" bindtap="cancelConfirm">{{ui.continue_recording}}</button>
         </view>
+        <view wx:elif="{{confirmAction === 'replaceOldest'}}" class="archive-onboarding">
+            <text class="intro">{{ui.keep_all_by_cloud_sync}}</text>
+            <button class="link" bindtap="goMySync">{{ui.open_my_sync}}</button>
+            <view class="confirm-actions">
+                <button class="confirm-cancel" bindtap="cancelConfirm">{{ui.keep_current_records}}</button>
+                <button class="primary" bindtap="performConfirm">{{ui.overwrite_oldest_record}}</button>
+            </view>
+        </view>
         <view wx:else class="confirm-actions">
-            <button class="confirm-cancel" bindtap="cancelConfirm">{{ui.cancel}}</button>
-            <button class="primary" bindtap="performConfirm">{{ui.confirm}}</button>
+            <button class="confirm-cancel" bindtap="cancelConfirm">{{confirmAction === 'replaceOldest' ? ui.keep_current_records : ui.cancel}}</button>
+            <button class="primary" bindtap="performConfirm">{{confirmAction === 'replaceOldest' ? ui.overwrite_oldest_record : ui.confirm}}</button>
         </view>
     </view>
 </view>
@@ -245,13 +261,8 @@
     <view class="sheet-head"><text class="sheet-title">{{ui.recording_for}}</text><text class="close" bindtap="closeProfiles">✕</text></view>
     <input value="{{profileSearch}}" placeholder="{{ui.search_name_or_tags}}" bindinput="onProfileSearch" />
     <scroll-view class="profile-scroll" scroll-y>
-        <view wx:for="{{profiles}}" wx:key="id" class="profile-row">
-            <view class="grow" data-id="{{item.id}}" bindtap="requestProfile">
-                <text class="item-title">{{item.name}} {{item.current ? '✓' : ''}}</text>
-                <text class="intro">{{item.tags}} · {{item.count}}{{ui.records}}</text>
-            </view>
-            <text class="link" data-id="{{item.id}}" bindtap="editProfile">{{ui.edit}}</text>
-        </view>
+        <view wx:if="{{!profiles.length}}" class="empty">{{ui.no_matching_records}}</view>
+        <template is="profile-choice-rows" data="{{items: profiles, ui: ui}}" />
     </scroll-view>
     <button class="primary" bindtap="createProfile">{{ui.add_profile}}</button>
 </view>

@@ -1,4 +1,44 @@
 <view class="settings-page">
+  <view class="settings-section account-section">
+    <view class="settings-title">{{ui.personal_profile}}</view>
+    <view class="card cloud-account-card">
+        <view class="cloud-account-head">
+            <view class="cloud-state-dot {{cloudState === 'signed-in' ? 'connected' : ''}}"></view>
+            <text class="cloud-account-status">{{cloudState === 'signed-in' ? ui.cloud_signed_in : cloudState === 'checking' ? ui.cloud_checking : cloudState === 'unconfigured' ? ui.cloud_not_configured : cloudState === 'unavailable' ? ui.cloud_unavailable : ui.cloud_not_signed_in}}</text>
+        </view>
+        <text class="intro cloud-description">{{ui.cloud_login_description}}</text>
+        <view wx:if="{{cloudState === 'signed-in'}}" class="wechat-profile-editor">
+            <button class="wechat-avatar-button" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+                <image wx:if="{{avatarUrl}}" class="wechat-avatar" src="{{avatarUrl}}" mode="aspectFill" />
+                <view wx:else class="wechat-avatar-placeholder">{{ui.choose_avatar}}</view>
+            </button>
+            <view class="wechat-profile-fields">
+                <text class="wechat-profile-label">{{ui.wechat_nickname}}</text>
+                <input class="wechat-nickname-input" type="nickname" maxlength="32" value="{{nickname}}" placeholder="{{ui.nickname_placeholder}}" bindinput="onNicknameInput" />
+            </view>
+            <button class="primary cloud-login-button" loading="{{loginBusy}}" disabled="{{loginBusy}}" bindtap="saveWechatProfile">{{loginBusy ? ui.saving_profile : ui.save_profile}}</button>
+        </view>
+        <button wx:if="{{cloudState === 'unavailable'}}" class="primary cloud-login-button" disabled="{{cloudState === 'checking'}}" bindtap="checkCloudLogin">{{ui.retry_cloud_login}}</button>
+        <text wx:if="{{cloudState === 'unconfigured'}}" class="cloud-setup-hint">{{ui.cloud_setup_required}}</text>
+        <text wx:if="{{accountNotice}}" class="intro cloud-notice">{{accountNotice}}</text>
+    </view>
+  </view>
+
+  <view class="settings-section sync-section">
+    <view class="settings-title">{{ui.data_and_sync}}</view>
+    <view class="card data-sync-card">
+        <text class="item-title">{{syncExists ? ui.cloud_copy_exists : ui.records_saved_on_device}}</text>
+        <text class="intro">{{syncExists ? ui.cloud_sync_manual_detail : ui.cloud_sync_not_enabled}}</text>
+        <text wx:if="{{syncExists && cloudUpdatedAt}}" class="sync-time">{{ui.last_sync_time}}：{{cloudUpdatedAt}}</text>
+        <button wx:if="{{cloudState === 'signed-in'}}" class="primary data-sync-button" loading="{{syncBusy}}" disabled="{{syncBusy}}" bindtap="uploadToCloud">{{syncExists ? ui.update_cloud_copy : ui.create_cloud_copy}}</button>
+        <button wx:if="{{syncExists}}" class="language-row data-sync-action" loading="{{syncBusy}}" disabled="{{syncBusy}}" bindtap="restoreFromCloud">{{ui.restore_cloud_copy}}</button>
+        <button wx:if="{{syncExists}}" class="language-row cloud-delete-action" loading="{{syncBusy}}" disabled="{{syncBusy}}" bindtap="deleteCloudCopy">{{ui.delete_cloud_copy}}</button>
+        <text wx:if="{{cloudState === 'unconfigured'}}" class="intro">{{ui.cloud_sync_requires_setup}}</text>
+        <button class="language-row data-sync-action" bindtap="openArchive">{{ui.backup_and_restore}}</button>
+    </view>
+  </view>
+
+  <view class="settings-section language-section">
     <view class="settings-title">{{ui.interface_language}}</view>
     <view class="card language-list">
         <button class="language-row" data-language="zh" bindtap="chooseLanguage">
@@ -8,5 +48,6 @@
             <text>English</text><text wx:if="{{language === 'en'}}" class="blue">✓</text>
         </button>
     </view>
+  </view>
     <text wx:if="{{notice}}" class="intro">{{notice}}</text>
 </view>

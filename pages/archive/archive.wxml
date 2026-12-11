@@ -1,66 +1,97 @@
+<import src="../../templates/profile-choice-rows.wxml" />
+
 <view class="page">
-    <block wx:if="{{currentRecord}}">
-        <view class="section-title">{{ui.in_progress}}</view>
-        <view class="card current-session">
-            <view class="list-item" bindtap="resumeCurrent">
-                <view class="grow">
-                    <text class="item-title">{{ui.current_session}}</text>
-                    <text class="intro">{{currentRecord.summary}}</text>
-                </view>
-                <text class="list-action">{{ui.resume}}</text>
-            </view>
-            <button class="archive-toggle" bindtap="suspendDraft">{{ui.save_current_record_as_draft}}</button>
+    <view class="archive-heading">
+        <view class="archive-heading-copy">
+            <text class="archive-kicker">{{ui.archive_title}}</text>
         </view>
-    </block>
+        <button class="backup-entry" bindtap="toggleBackup">{{backupOpen ? ui.hide_backup_options : ui.backup_and_restore}}</button>
+    </view>
 
-    <block wx:if="{{drafts.length}}">
-        <view class="section-title">{{ui.drafts}} <text class="muted">{{drafts.length}}</text></view>
-        <view class="card list">
-            <view wx:for="{{drafts}}" wx:key="id" class="list-item" data-id="{{item.id}}" bindtap="restoreDraft">
-                <view class="grow">
-                    <text class="item-title">{{item.date}}</text>
-                    <text class="intro">{{item.summary}}</text>
-                </view>
-                <text class="list-action">{{ui.resume}}</text>
-            </view>
+    <view class="archive-controls card">
+        <view wx:if="{{profileCount > 1}}" class="scope-control">
+            <text class="control-label">{{ui.browse_subject}}</text>
+            <view class="scope-value" bindtap="openProfilePicker">{{scopeNames[scopeIndex]}} <text>⌄</text></view>
         </view>
-    </block>
-
-    <view class="section-title">{{ui.archived_sessions}} <text class="muted">{{filtered.length}} / {{allCount}}</text></view>
-    <view class="filters card">
-        <input value="{{search}}" placeholder="{{ui.search_name_area_tag_or_date}}" bindinput="onSearch" />
-        <button class="archive-toggle" bindtap="toggleFilters">{{filtersOpen ? ui.hide_filters : ui.filter_records}}{{allProfiles || tagIndex ? ui.on : ''}}</button>
-        <view wx:if="{{filtersOpen}}" class="filter-row">
-            <text wx:if="{{registered}}" class="check" bindtap="toggleAll">
-                <text class="checkbox">{{allProfiles ? '✓' : ''}}</text> {{ui.all_profiles}}
-            </text>
+        <view class="search-control">
+            <text class="search-symbol">⌕</text>
+            <input value="{{search}}" confirm-type="search" placeholder="{{ui.archive_search_placeholder}}" bindinput="onSearch" />
+            <text wx:if="{{hasSearch}}" class="search-clear" bindtap="clearSearch">{{ui.clear_search}}</text>
+        </view>
+        <view class="tag-control">
+            <text class="control-label">{{ui.tag_filter}}</text>
             <picker mode="selector" range="{{tagOptions}}" value="{{tagIndex}}" bindchange="onTagChange">
-                <text class="tag-pick">{{tagOptions[tagIndex]}} ▾</text>
+                <view class="tag-value">{{tagOptions[tagIndex]}} <text>⌄</text></view>
             </picker>
         </view>
     </view>
 
-    <view class="card list">
-        <view wx:if="{{!filtered.length}}" class="empty">{{allCount ? ui.no_matching_records : ui.no_records_for_this_profile_yet}}</view>
-        <view wx:for="{{filtered}}" wx:key="id" class="list-item" data-id="{{item.id}}" bindtap="openReport">
-            <view class="grow">
-                <text class="item-title">{{item.owner}} · {{item.date}}</text>
-                <text class="intro">{{item.parts}}</text>
-                <text wx:if="{{item.tags}}" class="intro">{{item.tags}}</text>
+    <view wx:if="{{backupOpen}}" id="backupCard" class="card backup-card">
+        <text class="backup-description">{{ui.backups_include_all_profiles_and_private_notes_r}}</text>
+        <button class="ghost block" bindtap="exportBackup">{{ui.send_backup_file}}</button>
+        <button class="ghost block" bindtap="importBackup">{{ui.restore_from_chat}}</button>
+    </view>
+
+    <block wx:if="{{currentRecord || filteredDrafts.length}}">
+        <view class="section-title">{{ui.unfinished_items}} <text class="section-count">{{unfinishedCount}}</text></view>
+        <view class="card record-list">
+          <view wx:if="{{currentRecord}}" class="record-card" bindtap="resumeCurrent">
+            <view class="record-copy">
+                <text class="record-title">{{currentRecord.owner}} · {{currentRecord.date}}</text>
+                <text class="record-summary">{{currentRecord.summary}}</text>
+                <text wx:if="{{currentRecord.parts}}" class="record-detail">{{currentRecord.parts}}</text>
             </view>
-            <text class="list-action">{{ui.view_report}}</text>
+            <text class="record-action">{{ui.resume}}</text>
+          </view>
+          <view wx:for="{{filteredDrafts}}" wx:key="id" class="record-card" data-id="{{item.id}}" bindtap="restoreDraft">
+            <view class="record-copy">
+                <text class="record-title">{{item.owner}} · {{item.date}}</text>
+                <text class="record-summary">{{item.summary}}</text>
+                <text wx:if="{{item.parts}}" class="record-detail">{{item.parts}}</text>
+                <text wx:if="{{item.tags}}" class="record-tags">{{item.tags}}</text>
+            </view>
+            <text class="record-action">{{ui.resume}}</text>
+          </view>
+        </view>
+    </block>
+
+    <view class="section-title history-heading">
+        <text>{{ui.archived_sessions}}</text>
+        <text class="section-count">{{filtered.length}} / {{allCount}}</text>
+    </view>
+    <view class="card record-list">
+        <view wx:if="{{!filtered.length}}" class="empty-state">
+            <text class="empty-title">{{hasSearch ? ui.no_search_matches : ui.no_archived_records}}</text>
+            <text wx:if="{{hasSearch}}" class="empty-detail">{{ui.adjust_search_or_scope}}</text>
+        </view>
+        <view wx:for="{{filtered}}" wx:key="id" class="record-card" data-id="{{item.id}}" bindtap="openReport">
+            <view class="record-copy">
+                <text class="record-title">{{item.owner}} · {{item.date}}</text>
+                <text class="record-detail">{{item.parts}}</text>
+                <text wx:if="{{item.tags}}" class="record-tags">{{item.tags}}</text>
+                <text wx:if="{{item.scores}}" class="record-scores">{{ui.score_range}} {{item.scores}}</text>
+            </view>
+            <text class="record-action">{{ui.view_report}}</text>
         </view>
     </view>
 
-    <view class="data-section card">
-        <button class="archive-toggle" bindtap="toggleBackup">{{backupOpen ? ui.hide_backup_options : ui.backup_and_restore}}</button>
-        <block wx:if="{{backupOpen}}">
-        <text class="intro">{{ui.backups_include_all_profiles_and_private_notes_r}}</text>
-        <button class="ghost block" bindtap="exportBackup">{{ui.send_backup_file}}</button>
-        <button class="ghost block" bindtap="importBackup">{{ui.restore_from_chat}}</button>
-        </block>
-        <view class="error" wx:if="{{error}}">{{error}}</view>
-        <view class="notice" wx:if="{{notice}}">{{notice}}</view>
-    </view>
+    <view class="error" wx:if="{{error}}">{{error}}</view>
+    <view class="notice" wx:if="{{notice}}">{{notice}}</view>
 </view>
 
+<view wx:if="{{profilePickerOpen}}" class="sheet-mask profile-picker-mask" bindtap="closeProfilePicker"></view>
+<view wx:if="{{profilePickerOpen}}" class="sheet profile-picker-sheet">
+    <view class="sheet-head">
+        <text class="sheet-title">{{ui.browse_subject}}</text>
+        <button class="close" aria-label="{{ui.cancel}}" bindtap="closeProfilePicker">×</button>
+    </view>
+    <view class="profile-picker-search">
+        <text class="search-symbol">⌕</text>
+        <input value="{{profilePickerSearch}}" placeholder="{{ui.search_name_or_tags}}" confirm-type="search" bindinput="onProfilePickerSearch" />
+    </view>
+    <scroll-view class="profile-choice-list" scroll-y>
+        <view wx:if="{{!profileChoices.length}}" class="empty-state"><text class="empty-title">{{ui.no_matching_records}}</text></view>
+        <template is="profile-choice-rows" data="{{items: profileChoices, ui: ui}}" />
+    </scroll-view>
+    <button class="primary profile-picker-add" bindtap="createProfile">{{ui.add_profile}}</button>
+</view>

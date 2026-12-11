@@ -13,7 +13,7 @@ function newId() {
 function initialStore() {
     const now = new Date().toISOString();
     return {
-        profiles: [{ id: 'self', name: '我的记录', tags: [], createdAt: now }],
+        profiles: [{ id: 'self', name: '无名氏', tags: [], createdAt: now }],
         sessions: [],
         drafts: [],
         session: fresh('self', newId(), now),
@@ -28,8 +28,11 @@ function normalize(db) {
     db.drafts = Array.isArray(db.drafts) ? db.drafts : [];
     db.customTags = Array.isArray(db.customTags) ? db.customTags : [];
     if (!db.profiles.some(function (p) { return p.id === 'self'; })) {
-        db.profiles.unshift({ id: 'self', name: '我的记录', tags: [] });
+        db.profiles.unshift({ id: 'self', name: '无名氏', tags: [] });
     }
+    // Migrate the old ambiguous default label while preserving any user-edited name.
+    const self = db.profiles.find(function (p) { return p.id === 'self'; });
+    if (self && self.name === '我的记录') self.name = '无名氏';
     for (const r of [db.session].concat(db.sessions, db.drafts)) {
         if (!r) continue;
         r.tags = Array.isArray(r.tags) ? r.tags : [];

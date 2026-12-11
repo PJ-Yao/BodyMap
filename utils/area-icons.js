@@ -8,7 +8,7 @@ const icons = {
 
 function areaIcon(id) {
     const bodyPart = id.replace(/^[LR]_/, '');
-    return '/assets/icons/' + (icons[bodyPart] || 'torso') + '.png';
+    return '/assets/icons/' + (icons[bodyPart] || 'torso') + '.svg';
 }
 
 module.exports = { areaIcon };

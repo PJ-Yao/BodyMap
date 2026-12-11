@@ -26,7 +26,7 @@ function syncPage(page, title) {
 }
 
 function syncTabs() {
-    ['记录', '身体档案', '设置'].forEach((title, index) => {
+    ['记录', '身体档案', '我的'].forEach((title, index) => {
         wx.setTabBarItem({ index, text: t(title) });
     });
 }
@@ -55,7 +55,7 @@ function label(record) {
 
 function profileName(profile, fallback = '未归属记录') {
     if (!profile) return t(fallback);
-    return profile.id === 'self' && profile.name === '我的记录' ? t(profile.name) : profile.name;
+    return profile.id === 'self' && profile.name === '无名氏' ? t(profile.name) : profile.name;
 }
 
 function deltaLabel(source) {

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1320" viewBox="0 0 1600 1320">
+  <defs>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#1c1c1e}
+      .title{font-size:30px;font-weight:700}.sub{font-size:14px;fill:#6e6e73}.label{font-size:12px;fill:#6e6e73;font-weight:600;letter-spacing:.4px}
+      .node{fill:#fff;stroke:#d8d8de;stroke-width:1.2}.blue{fill:#eaf2ff;stroke:#9fc4ff}.green{fill:#edf7ef;stroke:#b9dfc1}
+      .box-title{font-size:15px;font-weight:650}.body{font-size:12px;fill:#6e6e73}.tiny{font-size:10px;fill:#6e6e73}
+      .arrow{stroke:#8c8c91;stroke-width:1.7;fill:none;marker-end:url(#arrow)}.divider{stroke:#d8d8de;stroke-width:1}
+      .phone{fill:#fff;stroke:#c9c9d0;stroke-width:1.2}.screen-bg{fill:#f2f2f7}.screen-card{fill:#fff;stroke:#e5e5ea;stroke-width:.8}.screen-soft{fill:#eaf2ff}
+      .screen-head{font-size:14px;font-weight:700}.screen-text{font-size:10px}.screen-muted{font-size:9px;fill:#6e6e73}.screen-action{font-size:9px;fill:#007aff;font-weight:600}
+    </style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#8c8c91"/></marker>
+  </defs>
+  <rect width="1600" height="1320" fill="#f2f2f7"/>
+  <text x="48" y="56" class="title">BodyMap · 小程序 UX 信息架构</text>
+  <text x="50" y="82" class="sub">任务路径先于页面装饰 · 当前记录对象与浏览范围分离 · 搜索优先于滚轮选择</text>
+
+  <text x="50" y="122" class="label">核心任务：记录 → 复测 → 对比 → 存档</text>
+  <g>
+    <rect x="50" y="145" width="190" height="82" rx="16" class="node blue"/><text x="68" y="177" class="box-title">1 · 确认对象</text><text x="68" y="199" class="body">当前记录给谁</text>
+    <path d="M244 186 H270" class="arrow"/>
+    <rect x="280" y="145" width="190" height="82" rx="16" class="node"/><text x="298" y="177" class="box-title">2 · 选择部位</text><text x="298" y="199" class="body">人体图 / 搜索列表</text>
+    <path d="M474 186 H500" class="arrow"/>
+    <rect x="510" y="145" width="190" height="82" rx="16" class="node"/><text x="528" y="177" class="box-title">3 · 记录疼痛</text><text x="528" y="199" class="body">0–10 分 · 可选备注</text>
+    <path d="M704 186 H730" class="arrow"/>
+    <rect x="740" y="145" width="190" height="82" rx="16" class="node"/><text x="758" y="177" class="box-title">4 · 完成复测</text><text x="758" y="199" class="body">逐项配对 · 可检查修改</text>
+    <path d="M934 186 H960" class="arrow"/>
+    <rect x="970" y="145" width="190" height="82" rx="16" class="node green"/><text x="988" y="177" class="box-title">5 · 看变化</text><text x="988" y="199" class="body">改善 / 持平 / 加重</text>
+    <path d="M1164 186 H1190" class="arrow"/>
+    <rect x="1200" y="145" width="190" height="82" rx="16" class="node blue"/><text x="1218" y="177" class="box-title">6 · 存档报告</text><text x="1218" y="199" class="body">存档后直接进入报告</text>
+    <path d="M1394 186 H1420" class="arrow"/>
+    <rect x="1430" y="145" width="130" height="82" rx="16" class="node"/><text x="1445" y="177" class="box-title">7 · 继续</text><text x="1445" y="199" class="body">新课程 / 分享</text>
+  </g>
+
+  <text x="50" y="276" class="label">跨页规则：状态可恢复，身份不串档</text>
+  <g>
+    <rect x="50" y="296" width="465" height="105" rx="16" class="node"/>
+    <text x="72" y="325" class="box-title">切换当前记录对象</text>
+    <text x="72" y="350" class="body">对象列表支持姓名 / 标签搜索，显示存档数与草稿数</text>
+    <text x="72" y="374" class="body">当前会话有内容 → 确认暂存草稿 → 成功后再切换</text>
+    <rect x="568" y="296" width="465" height="105" rx="16" class="node"/>
+    <text x="590" y="325" class="box-title">浏览身体档案</text>
+    <text x="590" y="350" class="body">选择单个对象或全部对象，只改变历史列表范围</text>
+    <text x="590" y="374" class="body">搜索覆盖进行中 / 草稿 / 已存档；恢复草稿时保护当前会话</text>
+    <rect x="1086" y="296" width="465" height="105" rx="16" class="node"/>
+    <text x="1108" y="325" class="box-title">账号与数据</text>
+    <text x="1108" y="350" class="body">无名氏本机记录 → 微信身份 → 多对象与分享</text>
+    <text x="1108" y="374" class="body">云端为手动副本：上传覆盖 / 恢复替换前说明影响</text>
+  </g>
+
+  <text x="50" y="452" class="label">五个页面：一个主要目标，一个清晰下一步</text>
+  <!-- Record -->
+  <g transform="translate(50 475)">
+    <rect width="280" height="790" rx="20" class="phone"/><text x="18" y="30" class="screen-head">01 记录</text><text x="18" y="48" class="screen-muted">采集当前对象的身体状态</text>
+    <rect x="12" y="65" width="256" height="36" rx="10" class="screen-soft"/><text x="24" y="88" class="screen-text">当前对象 · 无名氏　切换</text>
+    <text x="16" y="127" class="screen-muted">初测 · 选择不适部位</text>
+    <rect x="12" y="140" width="256" height="380" rx="16" class="screen-bg"/>
+    <circle cx="140" cy="188" r="22" fill="#d9dbe1"/><path d="M114 220 Q140 203 166 220 L178 323 Q166 352 160 388 L154 470 L141 470 L137 375 L128 470 L115 470 L119 350 L103 320 Z" fill="#d9dbe1"/>
+    <circle cx="140" cy="260" r="18" fill="#007aff" opacity=".18" stroke="#007aff"/><circle cx="110" cy="324" r="13" fill="#007aff" opacity=".18" stroke="#007aff"/>
+    <rect x="12" y="534" width="256" height="42" rx="11" class="screen-card"/><text x="28" y="560" class="screen-action">正面　　　背面</text>
+    <rect x="12" y="592" width="256" height="48" rx="12" fill="#007aff"/><text x="91" y="622" fill="#fff" class="screen-text" style="fill:#fff;font-weight:700">开始初测 →</text>
+    <text x="18" y="672" class="screen-muted">点击身体 → 选 0–10 分 → 保存本处</text>
+    <text x="18" y="695" class="screen-muted">局部不明确时，先选准确部位</text>
+  </g>
+  <!-- Archive -->
+  <g transform="translate(360 475)">
+    <rect width="280" height="790" rx="20" class="phone"/><text x="18" y="30" class="screen-head">02 身体档案</text><text x="18" y="48" class="screen-muted">对象、草稿和已完成报告</text>
+    <rect x="12" y="65" width="256" height="70" rx="14" class="screen-card"/><circle cx="37" cy="99" r="16" class="screen-soft"/><text x="62" y="91" class="screen-muted">当前记录对象</text><text x="62" y="112" class="screen-text" style="font-weight:700">无名氏</text><rect x="198" y="82" width="58" height="34" rx="10" class="screen-soft"/><text x="211" y="103" class="screen-action">切换</text>
+    <rect x="12" y="146" width="256" height="47" rx="12" class="screen-bg"/><text x="28" y="175" class="screen-muted">搜索姓名、部位、备注、日期…</text>
+    <rect x="12" y="202" width="256" height="38" rx="10" class="screen-card"/><text x="26" y="226" class="screen-text">浏览对象：全部对象　⌄</text>
+    <text x="16" y="273" class="screen-muted">进行中 / 草稿</text><rect x="12" y="283" width="256" height="86" rx="14" class="screen-card"/><text x="26" y="308" class="screen-text" style="font-weight:700">无名氏 · 2026-12-10</text><text x="26" y="330" class="screen-muted">已复测 2/2 · 右大腿</text><text x="26" y="352" class="screen-action">继续 →</text>
+    <text x="16" y="402" class="screen-muted">已存档</text><rect x="12" y="412" width="256" height="130" rx="14" class="screen-card"/><text x="26" y="438" class="screen-text" style="font-weight:700">对象 · 日期</text><text x="26" y="460" class="screen-muted">部位 · 分数变化</text><line x1="24" y1="478" x2="254" y2="478" class="divider"/><text x="26" y="503" class="screen-text">改善 3　持平 1　加重 0</text><text x="26" y="526" class="screen-action">查看完整报告 ›</text>
+    <rect x="12" y="558" width="256" height="80" rx="14" class="screen-card"/><text x="26" y="585" class="screen-text" style="font-weight:700">对象搜索面板</text><text x="26" y="608" class="screen-muted">姓名 / 标签 · 草稿数量 · ✓ 当前</text>
+    <text x="18" y="674" class="screen-muted">滚动列表替代 wheel picker</text>
+  </g>
+  <!-- Report -->
+  <g transform="translate(670 475)">
+    <rect width="280" height="790" rx="20" class="phone"/><text x="18" y="30" class="screen-head">03 完整报告</text><text x="18" y="48" class="screen-muted">理解变化，而非只看一个总分</text>
+    <rect x="12" y="65" width="256" height="67" rx="14" class="screen-card"/><text x="26" y="91" class="screen-text" style="font-weight:700">对象 · 日期 · 复测</text><text x="26" y="115" class="screen-muted">本次身体记录变化</text>
+    <rect x="12" y="143" width="80" height="68" rx="12" class="screen-card"/><rect x="100" y="143" width="80" height="68" rx="12" class="screen-card"/><rect x="188" y="143" width="80" height="68" rx="12" class="screen-card"/><text x="31" y="172" class="screen-action">改善</text><text x="119" y="172" class="screen-muted">持平</text><text x="205" y="172" class="screen-muted">加重</text><text x="42" y="196" class="screen-head">3</text><text x="130" y="196" class="screen-head">1</text><text x="218" y="196" class="screen-head">0</text>
+    <text x="16" y="244" class="screen-muted">部位疼痛分数 0–10</text>
+    <rect x="12" y="255" width="256" height="94" rx="14" class="screen-card"/><text x="26" y="280" class="screen-text">右大腿</text><line x1="35" y1="309" x2="245" y2="309" stroke="#aeb3be" stroke-width="3"/><line x1="98" y1="309" x2="182" y2="309" stroke="#248a3d" stroke-width="5"/><circle cx="98" cy="309" r="7" fill="#fff" stroke="#343a44" stroke-width="2"/><circle cx="182" cy="309" r="7" fill="#248a3d" stroke="#fff"/><text x="26" y="337" class="screen-muted">7 → 3　改善 4</text>
+    <rect x="12" y="360" width="256" height="84" rx="14" class="screen-card"/><text x="26" y="387" class="screen-text">左肩</text><line x1="35" y1="414" x2="245" y2="414" stroke="#aeb3be" stroke-width="3"/><circle cx="98" cy="414" r="7" fill="#fff" stroke="#343a44" stroke-width="2"/><circle cx="98" cy="414" r="3" fill="#737780"/><text x="26" y="435" class="screen-muted">3 → 3　无变化</text>
+    <rect x="12" y="456" width="256" height="46" rx="11" class="screen-soft"/><text x="78" y="484" class="screen-action">展开人体变化图</text>
+    <rect x="12" y="516" width="256" height="44" rx="11" fill="#007aff"/><text x="105" y="543" class="screen-text" style="fill:#fff;font-weight:700">继续复测</text>
+    <text x="18" y="590" class="screen-muted">继续历史复测 / 开启新课程</text><text x="18" y="613" class="screen-muted">分享或导出时可隐藏私人信息</text>
+  </g>
+  <!-- Profile -->
+  <g transform="translate(980 475)">
+    <rect width="280" height="790" rx="20" class="phone"/><text x="18" y="30" class="screen-head">04 对象资料</text><text x="18" y="48" class="screen-muted">只收集识别与记录所需信息</text>
+    <rect x="12" y="65" width="256" height="72" rx="14" class="screen-card"/><text x="26" y="94" class="screen-muted">姓名或昵称 · 必填</text><text x="26" y="119" class="screen-text">例如：李女士</text>
+    <text x="16" y="172" class="screen-muted">常用标签 · 选填</text><rect x="12" y="182" width="256" height="56" rx="12" class="screen-bg"/><text x="26" y="216" class="screen-muted">跑步、久坐…</text>
+    <text x="16" y="272" class="screen-muted">其他资料 · 选填</text><rect x="12" y="282" width="256" height="50" rx="12" class="screen-bg"/><text x="26" y="313" class="screen-muted">出生年</text><rect x="12" y="342" width="256" height="50" rx="12" class="screen-bg"/><text x="26" y="373" class="screen-muted">身高 / 体重</text><rect x="12" y="402" width="256" height="80" rx="12" class="screen-bg"/><text x="26" y="433" class="screen-muted">备注</text>
+    <text x="18" y="522" class="screen-muted">记录对象与个人账号分开管理</text><text x="18" y="544" class="screen-muted">保存后回到原页面</text>
+    <rect x="12" y="580" width="256" height="48" rx="12" fill="#007aff"/><text x="112" y="610" class="screen-text" style="fill:#fff;font-weight:700">保存</text>
+  </g>
+  <!-- Me -->
+  <g transform="translate(1290 475)">
+    <rect width="260" height="790" rx="20" class="phone"/><text x="18" y="30" class="screen-head">05 我的</text><text x="18" y="48" class="screen-muted">账号、数据、偏好</text>
+    <text x="16" y="81" class="screen-muted">个人资料</text><rect x="12" y="92" width="236" height="146" rx="14" class="screen-card"/><circle cx="38" cy="119" r="7" fill="#248a3d"/><text x="54" y="123" class="screen-text" style="font-weight:700">微信身份已识别</text><text x="24" y="151" class="screen-muted">头像与昵称由你选择</text><circle cx="48" cy="194" r="22" fill="#e5e5ea"/><rect x="82" y="174" width="148" height="40" rx="10" class="screen-bg"/><text x="96" y="199" class="screen-muted">微信昵称</text>
+    <text x="16" y="275" class="screen-muted">数据与同步</text><rect x="12" y="286" width="236" height="154" rx="14" class="screen-card"/><text x="24" y="314" class="screen-text" style="font-weight:700">记录保存在此设备</text><text x="24" y="338" class="screen-muted">手动创建云端副本</text><rect x="24" y="354" width="212" height="42" rx="11" fill="#007aff"/><text x="94" y="380" class="screen-text" style="fill:#fff;font-weight:700">创建云端副本</text><text x="76" y="422" class="screen-action">备份与恢复 ›</text>
+    <text x="16" y="478" class="screen-muted">界面语言</text><rect x="12" y="489" width="236" height="112" rx="14" class="screen-card"/><text x="26" y="525" class="screen-text">简体中文</text><text x="222" y="525" class="screen-action">✓</text><line x1="24" y1="544" x2="236" y2="544" class="divider"/><text x="26" y="578" class="screen-text">English</text>
+    <text x="18" y="650" class="screen-muted">云副本是手动同步，不自动合并</text>
+  </g>
+
+  <text x="50" y="1297" class="tiny">UX review board · Figma 可导入 SVG · 主路径与页面线框为评审稿，非最终视觉稿</text>
+</svg>
